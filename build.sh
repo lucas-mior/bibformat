@@ -113,6 +113,8 @@ test)
     $CC $CPPFLAGS $CFLAGS -o bin/bibformat_format_test \
         bib_format.c $LDFLAGS
     ./bin/bibformat_format_test
+    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_wrap_test bib_wrap.c $LDFLAGS
+    ./bin/bibformat_wrap_test
     $CC $CPPFLAGS $CFLAGS -o bin/bibformat_sort_test bib_sort.c $LDFLAGS
     ./bin/bibformat_sort_test
     $CC $CPPFLAGS $CFLAGS -o bin/bibformat_escape_test \

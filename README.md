@@ -37,12 +37,13 @@ breaks are retained. Explicit double spaces within a paragraph are retained
 when they fit on the same output line. Long `#` concatenations can also wrap at
 their separators.
 
-Nested braced groups, LaTeX control sequences and their attached arguments,
-and inline math spans are treated as atomic tokens. The formatter never
-silently divides a protected token. If a token, bare value, or citation-key
-header cannot fit within the limit, it reports a source-position diagnostic
-and produces no output. A multiline protected group that cannot safely be
-reflowed is likewise rejected.
+Ordinary braced text can wrap at whitespace without losing its braces.
+Whole-field capitalization protection, such as `title = {{Long Title ...}}`,
+is kept as `{{` and `}}` around the wrapped contents. LaTeX control sequences
+and their attached arguments, as well as inline math spans, remain atomic.
+If a protected TeX token, bare value, or citation-key header cannot fit, the
+formatter reports a source-position diagnostic and produces no output.
+Multiline protected TeX commands that cannot safely be reflowed are rejected.
 
 Unescaped `%` signs inside braced and quoted field literals are escaped.
 Existing `\%` stays unchanged; an even number of consecutive backslashes
