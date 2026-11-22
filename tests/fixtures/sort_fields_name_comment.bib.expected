@@ -1,0 +1,6 @@
+@article{example,
+  author              = {A. Writer},
+  year                = {2025},
+  note % preserve this name/value comment
+    = {An explanation},
+}

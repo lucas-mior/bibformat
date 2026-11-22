@@ -1,0 +1,6 @@
+@article{inside,
+  author              = {A},
+  title = {First} % internal BibTeX comment
+    # {Second},
+  year                = {2021},
+}

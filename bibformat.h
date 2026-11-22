@@ -6,12 +6,88 @@
 typedef struct BibOptions {
     char *input_path;
     char *output_path;
+    char *field_order;
     bool show_help;
 } BibOptions;
+
+typedef struct BibSpan {
+    int32 start;
+    int32 end;
+} BibSpan;
+
+enum BibSectionKind {
+    BIB_SECTION_TEXT,
+    BIB_SECTION_COMMENT,
+    BIB_SECTION_ENTRY,
+    BIB_SECTION_STRING,
+    BIB_SECTION_PREAMBLE,
+    BIB_SECTION_AT_COMMENT,
+};
+
+typedef struct BibSection {
+    BibSpan range;
+    BibSpan type;
+    BibSpan body;
+    enum BibSectionKind kind;
+    char opener;
+} BibSection;
+
+typedef struct BibScan {
+    BibSection *sections;
+    char *message;
+    int32 error_offset;
+} BibScan;
+
+enum BibValueKind {
+    BIB_VALUE_BRACED,
+    BIB_VALUE_QUOTED,
+    BIB_VALUE_BARE,
+};
+
+typedef struct BibValuePart {
+    BibSpan range;
+    enum BibValueKind kind;
+} BibValuePart;
+
+typedef struct BibValue {
+    BibSpan range;
+    BibValuePart *parts;
+} BibValue;
+
+typedef struct BibField {
+    BibSpan range;
+    BibSpan name;
+    BibValue value;
+} BibField;
+
+typedef struct BibEntry {
+    int32 section_index;
+    BibSpan key;
+    BibField *fields;
+    BibValue special_value;
+} BibEntry;
+
+typedef struct BibAst {
+    BibEntry *entries;
+    char *message;
+    int32 error_offset;
+} BibAst;
+
+typedef struct BibFormatError {
+    char *message;
+    int32 offset;
+} BibFormatError;
 
 typedef struct BibDocument {
     char *source;
     int32 source_len;
 } BibDocument;
+
+bool bib_scan_document(BibDocument *document, BibScan *scan);
+void bib_scan_free(BibScan *scan);
+bool bib_parse_document(BibDocument *document, BibScan *scan, BibAst *ast);
+void bib_ast_free(BibAst *ast);
+bool bib_format_document(BibDocument *document, BibScan *scan, BibAst *ast,
+                         String *output, BibFormatError *diagnostic);
 
 #endif /* BIBFORMAT_H */

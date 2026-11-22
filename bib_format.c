@@ -1,0 +1,304 @@
+#if !defined(BIB_FORMAT_C)
+#define BIB_FORMAT_C
+
+#if !defined(TESTING_bib_format)
+  #if defined(__INCLUDE_LEVEL__) && (__INCLUDE_LEVEL__ == 0)
+  #define TESTING_bib_format 1
+  #else
+  #define TESTING_bib_format 0
+  #endif
+#endif
+
+#include "cbase.h"
+#include "bibformat.h"
+#include "bib_escape.c"
+#include "bib_wrap.c"
+#include "bib_sort.c"
+
+#define BIB_FIELD_EQUALS_COLUMN 22
+
+static void
+bib_write_span(String *output, BibDocument *document, BibSpan span) {
+    str_append(output, document->source + span.start, span.end - span.start);
+    return;
+}
+
+static void
+bib_write_lower_span(String *output, BibDocument *document, BibSpan span) {
+    char *source = document->source;
+
+    for (int32 i = span.start; i < span.end; i += 1) {
+        char ch = source[i];
+
+        if (ch >= 'A' && ch <= 'Z') {
+            ch += 'a' - 'A';
+        }
+        str_append_byte(output, ch);
+    }
+    return;
+}
+
+static bool
+bib_gap_has_comment(BibDocument *document, int32 start, int32 end) {
+    for (int32 i = start; i < end; i += 1) {
+        if (document->source[i] == '%') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool
+bib_write_field(String *output, BibDocument *document, BibField *field,
+                BibFormatError *diagnostic) {
+    int32 name_len = field->name.end - field->name.start;
+    int32 spaces = BIB_FIELD_EQUALS_COLUMN - 2 - name_len;
+    bool escape_percent = !bib_escape_is_url(document, field->name);
+    bool has_comment = bib_gap_has_comment(document, field->name.end,
+                                           field->value.range.start);
+
+    for (int32 i = 1; i < ARRAY_LEN(field->value.parts); i += 1) {
+        BibValuePart *previous = &field->value.parts[i - 1];
+        BibValuePart *next = &field->value.parts[i];
+
+        if (bib_gap_has_comment(document, previous->range.end,
+                                next->range.start)) {
+            has_comment = true;
+        }
+    }
+    if (has_comment) {
+        str_append(output, "  ", 2);
+        bib_write_span(output, document, field->range);
+        str_append_byte(output, ',');
+        return true;
+    }
+    if (spaces < 1) {
+        spaces = 1;
+    }
+    str_append(output, "  ", 2);
+    bib_write_lower_span(output, document, field->name);
+    for (int32 i = 0; i < spaces; i += 1) {
+        str_append_byte(output, ' ');
+    }
+    str_append(output, "= ", 2);
+    if (!bib_wrap_value(output, document, &field->value,
+                        2 + name_len + spaces + 2, 1,
+                        escape_percent, diagnostic)) {
+        return false;
+    }
+    str_append_byte(output, ',');
+    return true;
+}
+
+static void
+bib_write_comments(String *output, BibDocument *document, BibSpan *comments) {
+    for (int32 i = 0; i < ARRAY_LEN(comments); i += 1) {
+        str_append(output, "  ", 2);
+        bib_write_span(output, document, comments[i]);
+        str_append_byte(output, '\n');
+    }
+    return;
+}
+
+static bool
+bib_write_regular(String *output, BibDocument *document,
+                  BibSection *section, BibEntry *entry,
+                  BibFieldOrder *order, BibFormatError *diagnostic) {
+    BibSortedEntry sorted = {0};
+    bool success = true;
+
+    if (ARRAY_LEN(entry->fields) == 0
+            && bib_gap_has_comment(document, entry->key.end,
+                                   section->body.end)) {
+        bib_write_span(output, document, section->range);
+        return true;
+    }
+    if (2 + section->type.end - section->type.start
+            + utf8_width(document->source + entry->key.start,
+                         entry->key.end - entry->key.start)
+            + 1 > BIB_WRAP_WIDTH) {
+        return bib_wrap_fail(diagnostic, entry->key.start,
+                             "Unbreakable entry header exceeds 80 columns");
+    }
+    str_append_byte(output, '@');
+    bib_write_lower_span(output, document, section->type);
+    str_append_byte(output, '{');
+    bib_write_span(output, document, entry->key);
+    if (ARRAY_LEN(entry->fields) == 0) {
+        str_append_byte(output, '}');
+        return true;
+    }
+    bib_sorted_entry_init(document, section, entry, order, &sorted);
+    str_append(output, ",\n", 2);
+    for (int32 i = 0; i < ARRAY_LEN(sorted.fields); i += 1) {
+        BibSortedField *item = &sorted.fields[i];
+
+        bib_write_comments(output, document, item->before);
+        if (!bib_write_field(output, document,
+                             &entry->fields[item->index], diagnostic)) {
+            success = false;
+            break;
+        }
+        if (ARRAY_LEN(item->after) == 0) {
+            str_append_byte(output, '\n');
+        } else {
+            str_append_byte(output, ' ');
+            bib_write_span(output, document, item->after[0]);
+            str_append_byte(output, '\n');
+            for (int32 j = 1; j < ARRAY_LEN(item->after); j += 1) {
+                str_append(output, "  ", 2);
+                bib_write_span(output, document, item->after[j]);
+                str_append_byte(output, '\n');
+            }
+        }
+    }
+    if (success) {
+        bib_write_comments(output, document, sorted.tail);
+        str_append_byte(output, '}');
+    }
+    bib_sorted_entry_free(&sorted);
+    return success;
+}
+
+static bool
+bib_write_special(String *output, BibDocument *document,
+                  BibSection *section, BibEntry *entry,
+                  BibFormatError *diagnostic) {
+    BibSpan first;
+    BibSpan last;
+
+    if (section->kind == BIB_SECTION_STRING) {
+        BibField *field = &entry->fields[0];
+
+        first = (BibSpan){section->body.start, field->range.start};
+        last = (BibSpan){field->range.end, section->body.end};
+    } else {
+        first = (BibSpan){section->body.start,
+                          entry->special_value.range.start};
+        last = (BibSpan){entry->special_value.range.end, section->body.end};
+    }
+    if (bib_gap_has_comment(document, first.start, first.end)
+            || bib_gap_has_comment(document, last.start, last.end)) {
+        bib_write_span(output, document, section->range);
+        return true;
+    }
+    str_append_byte(output, '@');
+    bib_write_lower_span(output, document, section->type);
+    str_append_byte(output, '{');
+    if (section->kind == BIB_SECTION_STRING) {
+        str_append_byte(output, '\n');
+        if (!bib_write_field(output, document, &entry->fields[0], diagnostic)) {
+            return false;
+        }
+        str_append_byte(output, '\n');
+    } else {
+        if (!bib_wrap_value(output, document, &entry->special_value,
+                            2 + section->type.end - section->type.start,
+                            1, false, diagnostic)) {
+            return false;
+        }
+    }
+    str_append_byte(output, '}');
+    return true;
+}
+
+static bool
+bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
+                            BibFieldOrder *order, String *output,
+                            BibFormatError *diagnostic) {
+    int32 entry_index = 0;
+
+    if (document == NULL || scan == NULL || ast == NULL || output == NULL
+            || order == NULL) {
+        return false;
+    }
+    if (diagnostic) {
+        diagnostic->message = NULL;
+        diagnostic->offset = -1;
+    }
+#if !OS_WINDOWS
+    setlocale(LC_CTYPE, "");
+    if (utf8_char_width(0x6C34) != 2) {
+        setlocale(LC_CTYPE, "C.UTF-8");
+    }
+#endif
+    str_clear(output);
+    for (int32 i = 0; i < ARRAY_LEN(scan->sections); i += 1) {
+        BibSection *section = &scan->sections[i];
+        BibEntry *entry;
+
+        if (section->kind != BIB_SECTION_ENTRY
+                && section->kind != BIB_SECTION_STRING
+                && section->kind != BIB_SECTION_PREAMBLE) {
+            bib_write_span(output, document, section->range);
+            continue;
+        }
+        if (entry_index >= ARRAY_LEN(ast->entries)) {
+            return false;
+        }
+        entry = &ast->entries[entry_index];
+        if (entry->section_index != i) {
+            return false;
+        }
+        entry_index += 1;
+        if (section->kind == BIB_SECTION_ENTRY) {
+            if (!bib_write_regular(output, document, section, entry,
+                                   order, diagnostic)) {
+                str_clear(output);
+                return false;
+            }
+        } else {
+            if (!bib_write_special(output, document, section, entry,
+                                   diagnostic)) {
+                str_clear(output);
+                return false;
+            }
+        }
+    }
+    return entry_index == ARRAY_LEN(ast->entries);
+}
+
+bool
+bib_format_document(BibDocument *document, BibScan *scan, BibAst *ast,
+                    String *output, BibFormatError *diagnostic) {
+    BibFieldOrder order = {0};
+    bool success;
+
+    if (!bib_field_order_init(&order, NULL)) {
+        return false;
+    }
+    success = bib_format_document_ordered(document, scan, ast, &order,
+                                          output, diagnostic);
+    bib_field_order_free(&order);
+    return success;
+}
+
+#if TESTING_bib_format
+#define CBASE_IMPLEMENT 1
+#include "cbase.h"
+#include "bib_tokenize.c"
+#include "bib_parse.c"
+
+int
+main(void) {
+    char input[] = "@ARTICLE{x, TITLE = \"Example\"}";
+    char expected[] = "@article{x,\n  title               = {Example},\n}";
+    BibDocument document = {input, SIZEOF(input) - 1};
+    BibScan scan = {0};
+    BibAst ast = {0};
+    String output = {0};
+    BibFormatError diagnostic = {0};
+
+    ASSERT(bib_scan_document(&document, &scan));
+    ASSERT(bib_parse_document(&document, &scan, &ast));
+    ASSERT(bib_format_document(&document, &scan, &ast, &output, &diagnostic));
+    ASSERT_EQ(output.len, SIZEOF(expected) - 1);
+    ASSERT(memcmp64(output.data, expected, output.len) == 0);
+    str_free(&output);
+    bib_ast_free(&ast);
+    bib_scan_free(&scan);
+    return 0;
+}
+#endif /* TESTING_bib_format */
+
+#endif /* BIB_FORMAT_C */

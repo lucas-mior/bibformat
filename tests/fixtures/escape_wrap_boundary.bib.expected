@@ -1,0 +1,6 @@
+@book{boundary,
+  note                = {
+  The test counts printable columns carefully and the final 80\% value should
+  trigger a new layout when it would otherwise exceed the maximum.
+  },
+}

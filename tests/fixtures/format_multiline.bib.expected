@@ -1,0 +1,4 @@
+@book{x,
+  title               = {Hi},
+  abstract            = {first line and second line},
+}

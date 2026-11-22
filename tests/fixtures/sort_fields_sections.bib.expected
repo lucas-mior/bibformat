@@ -1,0 +1,10 @@
+% First section (never reordered)
+@article{zeta,
+  author              = {A},
+  year                = {2026},
+}
+% Second section (never reordered)
+@article{alpha,
+  author              = {B},
+  title               = {T},
+}

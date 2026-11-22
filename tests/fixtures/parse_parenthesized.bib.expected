@@ -1,0 +1,5 @@
+@article(
+  old:thing-2026,
+  title = "Closing ) does not finish an entry",
+  note = {Nested (parentheses), and {braces}},
+)

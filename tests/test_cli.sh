@@ -7,14 +7,22 @@ trap 'rm -rf "$tmpdir"' 0
 printf '%% comment\n@article{x,\n  title = {A %% value},\n}\n\000' \
     > "$tmpdir/input.bib"
 
+cat > "$tmpdir/expected.bib" <<'EOF'
+% comment
+@article{x,
+  title               = {A \% value},
+}
+EOF
+printf '\000' >> "$tmpdir/expected.bib"
+
 "$program" "$tmpdir/input.bib" > "$tmpdir/stdout.bib"
-cmp "$tmpdir/input.bib" "$tmpdir/stdout.bib"
+cmp "$tmpdir/expected.bib" "$tmpdir/stdout.bib"
 
 "$program" -o "$tmpdir/output.bib" "$tmpdir/input.bib"
-cmp "$tmpdir/input.bib" "$tmpdir/output.bib"
+cmp "$tmpdir/expected.bib" "$tmpdir/output.bib"
 
 "$program" --output "$tmpdir/output2.bib" -- "$tmpdir/input.bib"
-cmp "$tmpdir/input.bib" "$tmpdir/output2.bib"
+cmp "$tmpdir/expected.bib" "$tmpdir/output2.bib"
 
 : > "$tmpdir/empty.bib"
 "$program" "$tmpdir/empty.bib" > "$tmpdir/empty-output.bib"
@@ -61,6 +69,109 @@ ln -s "$tmpdir/input.bib" "$tmpdir/symlink.bib"
 if "$program" -o "$tmpdir/symlink.bib" "$tmpdir/input.bib" \
         > /dev/null 2>&1; then
     echo 'Output overwrote a symbolic link to the input' >&2
+    exit 1
+fi
+
+
+printf '@article{invalid, title = {Unclosed}\n' > "$tmpdir/invalid.bib"
+if "$program" -o "$tmpdir/invalid-output.bib" "$tmpdir/invalid.bib" \
+        > "$tmpdir/invalid.stdout" 2> "$tmpdir/invalid.stderr"; then
+    echo 'Unclosed entry was accepted' >&2
+    exit 1
+fi
+if [ -e "$tmpdir/invalid-output.bib" ]; then
+    echo 'Unclosed entry produced an output file' >&2
+    exit 1
+fi
+grep -q 'Unterminated BibTeX entry' "$tmpdir/invalid.stderr"
+if [ -s "$tmpdir/invalid.stdout" ]; then
+    echo 'Unclosed entry produced output on stdout' >&2
+    exit 1
+fi
+
+for input in tests/fixtures/parse_invalid_*.bib; do
+    name=$(basename "$input")
+    diagnostic="$input.stderr.expected"
+    output="$tmpdir/$name.out"
+    if "$program" -o "$output" "$input" > "$tmpdir/stdout" \
+            2> "$tmpdir/stderr"; then
+        echo "Invalid fixture accepted: $name" >&2
+        exit 1
+    fi
+    if [ -e "$output" ] || [ -s "$tmpdir/stdout" ]; then
+        echo "Invalid fixture wrote output: $name" >&2
+        exit 1
+    fi
+    if ! grep -Fq "$(cat "$diagnostic")" "$tmpdir/stderr"; then
+        echo "Unexpected diagnostic for invalid fixture: $name" >&2
+        exit 1
+    fi
+done
+
+
+for input in tests/fixtures/wrap_*.bib tests/fixtures/escape_*.bib; do
+    diagnostic="$input.format.stderr.expected"
+    if [ ! -f "$diagnostic" ]; then
+        continue
+    fi
+    name=$(basename "$input")
+    output="$tmpdir/$name.out"
+    if "$program" -o "$output" "$input" > "$tmpdir/stdout" \
+            2> "$tmpdir/stderr"; then
+        echo "Unbreakable fixture accepted: $name" >&2
+        exit 1
+    fi
+    if [ -e "$output" ] || [ -s "$tmpdir/stdout" ]; then
+        echo "Unbreakable fixture wrote output: $name" >&2
+        exit 1
+    fi
+    if ! grep -Fq "$(cat "$diagnostic")" "$tmpdir/stderr"; then
+        echo "Unexpected diagnostic for unbreakable fixture: $name" >&2
+        exit 1
+    fi
+done
+
+# Field priorities are configurable; unknown fields remain stable.
+cat > "$tmpdir/fields.bib" <<'EOF'
+@article{x, year={2024}, annotation={N}, author={A}, title={T}, zeta={Z}, alpha={Q}}
+EOF
+cat > "$tmpdir/fields.expected" <<'EOF'
+@article{x,
+  year                = {2024},
+  title               = {T},
+  author              = {A},
+  annotation          = {N},
+  zeta                = {Z},
+  alpha               = {Q},
+}
+EOF
+"$program" --field-order 'year,title,author,annotation' \
+    "$tmpdir/fields.bib" > "$tmpdir/fields.out"
+cmp "$tmpdir/fields.expected" "$tmpdir/fields.out"
+
+cat > "$tmpdir/fields.original-order" <<'EOF'
+@article{x,
+  year                = {2024},
+  annotation          = {N},
+  author              = {A},
+  title               = {T},
+  zeta                = {Z},
+  alpha               = {Q},
+}
+EOF
+"$program" --field-order none "$tmpdir/fields.bib" \
+    > "$tmpdir/fields.out"
+cmp "$tmpdir/fields.original-order" "$tmpdir/fields.out"
+
+for invalid in 'author,AUTHOR' 'year,' 'year,,title' 'year,!bad' ''; do
+    if "$program" --field-order "$invalid" "$tmpdir/fields.bib" \
+            > /dev/null 2>&1; then
+        echo "Invalid field priorities accepted: $invalid" >&2
+        exit 1
+    fi
+done
+if "$program" --field-order > /dev/null 2>&1; then
+    echo 'Missing field priority was accepted' >&2
     exit 1
 fi
 

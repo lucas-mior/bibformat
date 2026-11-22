@@ -1,0 +1,12 @@
+@article{commands,
+  title               = {
+  \href{https://example.org/20%20}{An improvement of 20\%}
+  },
+  note                = {
+  \url{https://example.org/item%20name} is an address with 90\% confidence
+  },
+  annote              = {\verb|foo%bar| and \lstinline!a%b! and 30\%},
+  howpublished        = {
+  \path{/tmp/20%20} and \nolinkurl{https://example.com/5%25}
+  },
+}

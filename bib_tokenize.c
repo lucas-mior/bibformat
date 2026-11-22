@@ -1,0 +1,257 @@
+#if !defined(BIB_TOKENIZE_C)
+#define BIB_TOKENIZE_C
+
+#if !defined(TESTING_bib_tokenize)
+  #if defined(__INCLUDE_LEVEL__) && (__INCLUDE_LEVEL__ == 0)
+  #define TESTING_bib_tokenize 1
+  #else
+  #define TESTING_bib_tokenize 0
+  #endif
+#endif
+
+#include "cbase.h"
+#include "bibformat.h"
+
+static bool
+bib_is_letter(char ch) {
+    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+}
+
+static bool
+bib_type_matches(char *source, BibSpan type, char *name) {
+    int32 len = strlen32(name);
+
+    if (type.end - type.start != len) {
+        return false;
+    }
+    for (int32 i = 0; i < len; i += 1) {
+        char ch = source[type.start + i];
+        if (ch >= 'A' && ch <= 'Z') {
+            ch += 'a' - 'A';
+        }
+        if (ch != name[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void
+bib_add_section(BibScan *scan, enum BibSectionKind kind,
+                int32 start, int32 end) {
+    BibSection section = {0};
+
+    if (start == end) {
+        return;
+    }
+    section.range = (BibSpan){start, end};
+    section.kind = kind;
+    ARRAY_PUSH(scan->sections, section);
+    return;
+}
+
+static bool
+bib_scan_header(BibDocument *document, int32 start,
+                BibSection *section, int32 *body_start) {
+    char *source = document->source;
+    int32 len = document->source_len;
+    int32 pos = start + 1;
+
+    if (pos >= len || !bib_is_letter(source[pos])) {
+        return false;
+    }
+    section->type.start = pos;
+    while (pos < len) {
+        char ch = source[pos];
+        if (!bib_is_letter(ch) && !(ch >= '0' && ch <= '9')
+                && ch != '_' && ch != '-') {
+            break;
+        }
+        pos += 1;
+    }
+    section->type.end = pos;
+    while (pos < len && (source[pos] == ' ' || source[pos] == '\t'
+                         || source[pos] == '\r' || source[pos] == '\n')) {
+        pos += 1;
+    }
+    if (pos >= len || (source[pos] != '{' && source[pos] != '(')) {
+        return false;
+    }
+    section->range.start = start;
+    section->opener = source[pos];
+    section->body.start = pos + 1;
+    if (bib_type_matches(source, section->type, "string")) {
+        section->kind = BIB_SECTION_STRING;
+    } else if (bib_type_matches(source, section->type, "preamble")) {
+        section->kind = BIB_SECTION_PREAMBLE;
+    } else if (bib_type_matches(source, section->type, "comment")) {
+        section->kind = BIB_SECTION_AT_COMMENT;
+    } else {
+        section->kind = BIB_SECTION_ENTRY;
+    }
+    *body_start = pos + 1;
+    return true;
+}
+
+static bool
+bib_scan_entry(BibDocument *document, BibScan *scan,
+               BibSection *section, int32 body_start) {
+    char *source = document->source;
+    int32 len = document->source_len;
+    int32 depth = section->opener == '{' ? 1 : 0;
+    int32 quote_depth = 0;
+    bool quoted = false;
+
+    for (int32 i = body_start; i < len; i += 1) {
+        char ch = source[i];
+
+        if (ch == '\\') {
+            if (i + 1 < len) {
+                i += 1;
+            }
+            continue;
+        }
+        if (quoted) {
+            if (ch == '{') {
+                quote_depth += 1;
+            } else if (ch == '}' && quote_depth > 0) {
+                quote_depth -= 1;
+            } else if (ch == '"' && quote_depth == 0) {
+                quoted = false;
+            }
+            continue;
+        }
+        if (ch == '"' && section->kind != BIB_SECTION_AT_COMMENT
+                && depth == (section->opener == '{' ? 1 : 0)) {
+            quoted = true;
+            continue;
+        }
+        if (ch == '{') {
+            depth += 1;
+        } else if (ch == '}') {
+            if (depth == 0) {
+                scan->message = "Unexpected closing brace in BibTeX entry";
+                scan->error_offset = i;
+                return false;
+            }
+            depth -= 1;
+            if (section->opener == '{' && depth == 0) {
+                section->body.end = i;
+                section->range.end = i + 1;
+                return true;
+            }
+        } else if (ch == ')' && section->opener == '(' && depth == 0) {
+            section->body.end = i;
+            section->range.end = i + 1;
+            return true;
+        }
+    }
+
+    scan->message = quoted ? "Unterminated quoted BibTeX value"
+                           : "Unterminated BibTeX entry";
+    scan->error_offset = section->range.start;
+    return false;
+}
+
+bool
+bib_scan_document(BibDocument *document, BibScan *scan) {
+    char *source;
+    int32 len;
+    int32 text_start = 0;
+    int32 pos = 0;
+
+    if (document == NULL || scan == NULL || document->source_len < 0
+            || (document->source_len > 0 && document->source == NULL)) {
+        return false;
+    }
+    if (ARRAY_LEN(scan->sections) != 0) {
+        return false;
+    }
+    scan->message = NULL;
+    scan->error_offset = -1;
+    source = document->source;
+    len = document->source_len;
+
+    while (pos < len) {
+        if (source[pos] == '%') {
+            bib_add_section(scan, BIB_SECTION_TEXT, text_start, pos);
+            text_start = pos;
+            while (pos < len && source[pos] != '\n') {
+                pos += 1;
+            }
+            if (pos < len) {
+                pos += 1;
+            }
+            bib_add_section(scan, BIB_SECTION_COMMENT, text_start, pos);
+            text_start = pos;
+            continue;
+        }
+        if (source[pos] == '@') {
+            BibSection section = {0};
+            int32 body_start;
+
+            if (bib_scan_header(document, pos, &section, &body_start)) {
+                if (!bib_scan_entry(document, scan, &section, body_start)) {
+                    return false;
+                }
+                bib_add_section(scan, BIB_SECTION_TEXT, text_start, pos);
+                ARRAY_PUSH(scan->sections, section);
+                pos = section.range.end;
+                text_start = pos;
+                continue;
+            }
+        }
+        pos += 1;
+    }
+    bib_add_section(scan, BIB_SECTION_TEXT, text_start, len);
+    return true;
+}
+
+void
+bib_scan_free(BibScan *scan) {
+    if (scan == NULL) {
+        return;
+    }
+    ARRAY_FREE(scan->sections);
+    scan->message = NULL;
+    scan->error_offset = -1;
+    return;
+}
+
+#if TESTING_bib_tokenize
+#define CBASE_IMPLEMENT 1
+#include "cbase.h"
+
+int
+main(void) {
+    char input[] = "% heading\n@article{x, title={Nested {value}}}\n";
+    char special[] = "@STRING{x={a}} @preAMble{\"b\"} @Comment{a \" b}";
+    char invalid[] = "@article{x, title={unfinished}";
+    BibDocument document = {input, SIZEOF(input) - 1};
+    BibScan scan = {0};
+
+    ASSERT(bib_scan_document(&document, &scan));
+    ASSERT_EQ(ARRAY_LEN(scan.sections), 3);
+    ASSERT_EQ(scan.sections[0].kind, BIB_SECTION_COMMENT);
+    ASSERT_EQ(scan.sections[1].kind, BIB_SECTION_ENTRY);
+    ASSERT_EQ(scan.sections[1].range.start, 10);
+    ASSERT_EQ(scan.sections[2].kind, BIB_SECTION_TEXT);
+    bib_scan_free(&scan);
+
+    document = (BibDocument){special, SIZEOF(special) - 1};
+    ASSERT(bib_scan_document(&document, &scan));
+    ASSERT_EQ(ARRAY_LEN(scan.sections), 5);
+    ASSERT_EQ(scan.sections[0].kind, BIB_SECTION_STRING);
+    ASSERT_EQ(scan.sections[2].kind, BIB_SECTION_PREAMBLE);
+    ASSERT_EQ(scan.sections[4].kind, BIB_SECTION_AT_COMMENT);
+    bib_scan_free(&scan);
+
+    document = (BibDocument){invalid, SIZEOF(invalid) - 1};
+    ASSERT(!bib_scan_document(&document, &scan));
+    ASSERT(scan.message != NULL);
+    bib_scan_free(&scan);
+    return 0;
+}
+#endif /* TESTING_bib_tokenize */
+
+#endif /* BIB_TOKENIZE_C */

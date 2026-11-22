@@ -1,0 +1,4 @@
+@STRING{publisher = {Publisher} # " House",}
+@preamble{{Start } # publisher,}
+@comment{Arbitrary {braces}, \"quotes\" and @anything{...}}
+@book{smith2026, publisher = publisher,}

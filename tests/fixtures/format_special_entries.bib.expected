@@ -1,0 +1,5 @@
+@string{
+  abb                 = {IEEE},
+}
+@preamble{{prefix} # style}
+@Comment{An @article{fake} block}

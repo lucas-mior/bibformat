@@ -1,0 +1,10 @@
+@article{paragraphs,
+  abstract            = {
+  The first paragraph has enough text to be formatted over several lines while
+  preserving the order of words in the original bibliography entry.
+
+  The second paragraph also has enough text to span several lines and must
+  remain a different paragraph rather than being joined with the first
+  paragraph.
+  },
+}

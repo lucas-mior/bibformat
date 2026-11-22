@@ -102,12 +102,23 @@ test)
     $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS
     trace_off
     ./tests/test_cli.sh "$exe"
-    if [ -n "$(find . -maxdepth 1 -type f -name '*.c' \
-            ! -name 'main.c' -print -quit)" ]; then
-        TEST_EXTRA_DEFS=-DCBASE_IMPLEMENT \
-        TEST_MAXDEPTH=1 \
-            common_test "$target" .
-    fi
+    $CC $CPPFLAGS $CFLAGS -I. -o bin/bibformat_fixtures \
+        tests/test_fixtures.c $LDFLAGS
+    ./bin/bibformat_fixtures
+    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_tokenize_test \
+        bib_tokenize.c $LDFLAGS
+    ./bin/bibformat_tokenize_test
+    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_parse_test bib_parse.c $LDFLAGS
+    ./bin/bibformat_parse_test
+    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_format_test \
+        bib_format.c $LDFLAGS
+    ./bin/bibformat_format_test
+    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_sort_test bib_sort.c $LDFLAGS
+    ./bin/bibformat_sort_test
+    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_escape_test \
+\
+        bib_escape.c $LDFLAGS
+    ./bin/bibformat_escape_test
     ;;
 cross)
     common_build_tags

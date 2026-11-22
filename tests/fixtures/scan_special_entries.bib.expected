@@ -1,0 +1,7 @@
+@STRING{publisher = {Some Publisher}}
+
+@preamble{"Bibliography" # { more text}}
+
+@CoMmEnT{A {nested} comment with @article{fictional}}
+
+@ARTICLE{real, publisher = publisher}

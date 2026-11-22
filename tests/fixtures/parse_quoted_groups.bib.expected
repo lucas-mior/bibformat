@@ -1,0 +1,4 @@
+@misc{quoted,
+  title = "Nested {braces with \"quoted\" content} inside",
+  note = {Outer {inner with \} literal close} value},
+}

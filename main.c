@@ -4,6 +4,9 @@
 #define CBASE_IMPLEMENT 1
 #include "cbase.h"
 #include "bibformat.h"
+#include "bib_tokenize.c"
+#include "bib_parse.c"
+#include "bib_format.c"
 
 static void
 bib_print_usage(void) {
@@ -12,10 +15,11 @@ bib_print_usage(void) {
                "\n"
                "Options:\n"
                "  -o, --output FILE  Write to FILE or stdout by default.\n"
+               "      --field-order LIST  Field priority, comma separated.\n");
+    fmt_printf("                          Use 'none' to preserve field order.\n"
                "  -h, --help         Show this help.\n"
                "\n"
-               "Stage 1 copies the input unchanged; formatting is not yet "
-               "implemented.\n");
+               "Stage 7 sorts fields and preserves field comments.\n");
     return;
 }
 
@@ -47,6 +51,15 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                 error("Output filename must not be empty.\n");
                 return false;
             }
+            continue;
+        }
+        if (!options_ended && strequal(arg, "--field-order")) {
+            if (options->field_order != NULL || i + 1 >= argc) {
+                error("Option %s requires one priority list.\n", arg);
+                return false;
+            }
+            i += 1;
+            options->field_order = argv[i];
             continue;
         }
         if (!options_ended && arg[0] == '-') {
@@ -89,9 +102,8 @@ bib_output_is_input(char *input_path, char *output_path) {
 }
 
 static bool
-bib_write_stdout(BibDocument *document) {
-    if (fwrite64(document->source, 1, document->source_len, stdout)
-            != document->source_len) {
+bib_write_stdout(String *output) {
+    if (fwrite64(output->data, 1, output->len, stdout) != output->len) {
         error("Could not write bibliography to standard output.\n");
         return false;
     }
@@ -102,10 +114,33 @@ bib_write_stdout(BibDocument *document) {
     return true;
 }
 
+static void
+bib_print_source_error(BibDocument *document, int32 offset,
+                       char *message, char *filename) {
+    int32 line = 1;
+    int32 column = 1;
+
+    for (int32 i = 0; i < offset; i += 1) {
+        if (document->source[i] == '\n') {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
+    error2("%s:%d:%d: %s\n", filename, line, column, message);
+    return;
+}
+
 int
 main(int argc, char **argv) {
     BibOptions options = {0};
     BibDocument document = {0};
+    BibScan scan = {0};
+    BibAst ast = {0};
+    String formatted = {0};
+    BibFormatError diagnostic = {0};
+    BibFieldOrder order = {0};
     bool success;
 
     if (!bib_parse_args(argc, argv, &options)) {
@@ -121,19 +156,57 @@ main(int argc, char **argv) {
         fatal(EXIT_FAILURE);
     }
 
+    if (!bib_field_order_init(&order, options.field_order)) {
+        bib_field_order_free(&order);
+        error("Invalid field priority list. Use comma-separated names.\n");
+        fatal(EXIT_FAILURE);
+    }
+
     document.source_len = read_entire_file(options.input_path,
                                            &document.source);
     if (document.source_len < 0) {
         fatal(EXIT_FAILURE);
     }
 
-    if (options.output_path != NULL) {
-        success = write_entire_file(options.output_path, document.source,
-                                    document.source_len) >= 0;
-    } else {
-        success = bib_write_stdout(&document);
+    if (!bib_scan_document(&document, &scan)) {
+        bib_print_source_error(&document, scan.error_offset, scan.message,
+                               options.input_path);
+        bib_scan_free(&scan);
+        free2(document.source,
+              (document.source_len + 1)*SIZEOF(*document.source));
+        fatal(EXIT_FAILURE);
     }
 
+    if (!bib_parse_document(&document, &scan, &ast)) {
+        bib_print_source_error(&document, ast.error_offset, ast.message,
+                               options.input_path);
+        bib_ast_free(&ast);
+        bib_scan_free(&scan);
+        free2(document.source,
+              (document.source_len + 1)*SIZEOF(*document.source));
+        fatal(EXIT_FAILURE);
+    }
+
+    if (!bib_format_document_ordered(&document, &scan, &ast, &order,
+                                     &formatted, &diagnostic)) {
+        if (diagnostic.message) {
+            bib_print_source_error(&document, diagnostic.offset,
+                                   diagnostic.message, options.input_path);
+        } else {
+            error("Could not format bibliography.\n");
+        }
+        success = false;
+    } else if (options.output_path != NULL) {
+        success = write_entire_file(options.output_path, formatted.data,
+                                    formatted.len) >= 0;
+    } else {
+        success = bib_write_stdout(&formatted);
+    }
+    str_free(&formatted);
+    bib_field_order_free(&order);
+
+    bib_ast_free(&ast);
+    bib_scan_free(&scan);
     free2(document.source, (document.source_len + 1)*SIZEOF(*document.source));
     if (!success) {
         fatal(EXIT_FAILURE);

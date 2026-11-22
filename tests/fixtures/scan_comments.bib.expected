@@ -1,0 +1,12 @@
+% First section; @article{not_an_entry}
+
+@article{zeta,
+  title = {100% valid at this stage},
+}
+
+% Second section
+@article{alpha,
+  title = {Text},
+} % trailing comment with @misc{false}
+
+This is top-level text with an email user@example.org.

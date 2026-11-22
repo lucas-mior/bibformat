@@ -1,0 +1,5 @@
+@article{x,
+  title               = {Text},
+  % this comment belongs to the next field
+  year                = {2020},
+}

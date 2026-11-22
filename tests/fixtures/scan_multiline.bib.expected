@@ -1,0 +1,7 @@
+@article(
+  strange,
+  abstract = {A multiline
+    {protected} expression, including (parentheses)
+    and more text},
+  title = "Closing ) characters cannot close a quoted value",
+)

@@ -1,0 +1,5 @@
+@book{keys,
+  year                = 2026,
+  month               = jan # {uary},
+  note                = {A {nested} value},
+}

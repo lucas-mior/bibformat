@@ -1,0 +1,7 @@
+@article{inner,
+  % comment for author
+  author              = {Jane Doe},
+  % year belongs to year
+  year                = {2024},
+  note                = {80\% of the load}, % trailing note
+}
