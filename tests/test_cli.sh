@@ -244,4 +244,127 @@ if "$program" -i "$tmpdir/in-place-cycle.bib" > /dev/null 2>&1; then
     exit 1
 fi
 cmp "$tmpdir/in-place-cycle.original" "$tmpdir/in-place-cycle.bib"
+
+# --check reports clean/different/invalid without writing a file.
+if "$program" --check "$tmpdir/input.bib" \
+        > "$tmpdir/check.stdout" 2> "$tmpdir/check.stderr"; then
+    echo 'Unformatted input passed --check' >&2
+    exit 1
+else
+    code=$?
+    if [ "$code" -ne 1 ]; then
+        echo "--check returned $code rather than 1 for changed input" >&2
+        exit 1
+    fi
+fi
+if [ -s "$tmpdir/check.stdout" ]; then
+    echo '--check wrote to stdout' >&2
+    exit 1
+fi
+"$program" --check "$tmpdir/expected.bib" > "$tmpdir/check.stdout"
+if [ -s "$tmpdir/check.stdout" ]; then
+    echo 'Clean --check wrote to stdout' >&2
+    exit 1
+fi
+if "$program" --check "$tmpdir/invalid.bib" > /dev/null 2>&1; then
+    echo 'Malformed bibliography passed --check' >&2
+    exit 1
+else
+    code=$?
+    if [ "$code" -ne 2 ]; then
+        echo "Malformed --check returned $code rather than 2" >&2
+        exit 1
+    fi
+fi
+if "$program" --check -i "$tmpdir/input.bib" > /dev/null 2>&1; then
+    echo '--check accepted -i' >&2
+    exit 1
+fi
+if "$program" --check -o "$tmpdir/out.bib" "$tmpdir/input.bib" \
+        > /dev/null 2>&1; then
+    echo '--check accepted -o' >&2
+    exit 1
+fi
+
+# Atomic writes preserve mode bits and do not touch unchanged files.
+cp "$tmpdir/input.bib" "$tmpdir/mode.bib"
+chmod 640 "$tmpdir/mode.bib"
+original_inode=$(stat -c '%i' "$tmpdir/mode.bib")
+"$program" -i "$tmpdir/mode.bib"
+cmp "$tmpdir/expected.bib" "$tmpdir/mode.bib"
+if [ "$(stat -c '%a' "$tmpdir/mode.bib")" != 640 ]; then
+    echo 'In-place formatting changed file permissions' >&2
+    exit 1
+fi
+if [ "$(stat -c '%i' "$tmpdir/mode.bib")" = "$original_inode" ]; then
+    echo 'In-place formatting did not replace the inode atomically' >&2
+    exit 1
+fi
+formatted_inode=$(stat -c '%i' "$tmpdir/mode.bib")
+"$program" -i "$tmpdir/mode.bib"
+if [ "$(stat -c '%i' "$tmpdir/mode.bib")" != "$formatted_inode" ]; then
+    echo 'Already-formatted input was needlessly rewritten' >&2
+    exit 1
+fi
+
+# Replacing an existing -o destination preserves its permissions.
+printf 'old data\n' > "$tmpdir/existing-output.bib"
+chmod 600 "$tmpdir/existing-output.bib"
+"$program" -o "$tmpdir/existing-output.bib" "$tmpdir/input.bib"
+cmp "$tmpdir/expected.bib" "$tmpdir/existing-output.bib"
+if [ "$(stat -c '%a' "$tmpdir/existing-output.bib")" != 600 ]; then
+    echo 'Replacing -o destination changed file permissions' >&2
+    exit 1
+fi
+
+# Symbolic and hard links must never be silently detached.
+cp "$tmpdir/input.bib" "$tmpdir/linked-input.bib"
+ln "$tmpdir/linked-input.bib" "$tmpdir/second-link.bib"
+cp "$tmpdir/linked-input.bib" "$tmpdir/linked-original.bib"
+if "$program" -i "$tmpdir/linked-input.bib" > /dev/null 2>&1; then
+    echo 'Hard-linked input was replaced' >&2
+    exit 1
+fi
+cmp "$tmpdir/linked-original.bib" "$tmpdir/linked-input.bib"
+cmp "$tmpdir/linked-original.bib" "$tmpdir/second-link.bib"
+ln -s "$tmpdir/input.bib" "$tmpdir/input-symlink.bib"
+if "$program" -i "$tmpdir/input-symlink.bib" > /dev/null 2>&1; then
+    echo 'Symlink input was replaced' >&2
+    exit 1
+fi
+if [ ! -L "$tmpdir/input-symlink.bib" ]; then
+    echo 'Input symlink was destroyed' >&2
+    exit 1
+fi
+if "$program" -o "$tmpdir/second-link.bib" "$tmpdir/input.bib" \
+        > /dev/null 2>&1; then
+    echo 'Hard-linked output was replaced' >&2
+    exit 1
+fi
+
+# Output failure must not leave a temporary file or modify the input.
+if "$program" -o "$tmpdir/nonexistent/output.bib" "$tmpdir/input.bib" \
+        > /dev/null 2>&1; then
+    echo 'Output to nonexistent directory succeeded' >&2
+    exit 1
+fi
+if find "$tmpdir" -type f -name '*.bibformat-*' | grep -q .; then
+    echo 'Temporary output files remain after formatting' >&2
+    exit 1
+fi
+cmp "$tmpdir/input.bib" "$tmpdir/hardlink.bib"
+
+# End-to-end integration fixtures must also pass the real CLI.
+for input in tests/fixtures/integration_*.bib; do
+    set --
+    if [ -f "$input.order" ]; then
+        set -- "$@" --field-order "$(cat "$input.order")"
+    fi
+    if [ -f "$input.sort" ]; then
+        set -- "$@" --sort-by "$(cat "$input.sort")"
+    fi
+    "$program" "$@" "$input" > "$tmpdir/integration.out"
+    cmp "$input.expected" "$tmpdir/integration.out"
+    "$program" "$@" --check "$tmpdir/integration.out"
+done
 printf 'CLI tests passed.\n'

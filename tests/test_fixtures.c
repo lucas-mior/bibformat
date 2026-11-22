@@ -381,7 +381,9 @@ bib_test_fixture(char *name) {
                             || BEGINS_WITH(name, strlen32(name), "wrap_")
                             || BEGINS_WITH(name, strlen32(name), "escape_")
                             || BEGINS_WITH(name, strlen32(name),
-                                           "sort_"))) {
+                                           "sort_")
+                            || BEGINS_WITH(name, strlen32(name),
+                                           "integration_"))) {
                 success = bib_check_formatted_bytes(&document, &scan, &ast,
                                                     expected, expected_len,
                                                     order_spec, sort_spec);

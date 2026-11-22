@@ -7,20 +7,22 @@
 #include "bib_tokenize.c"
 #include "bib_parse.c"
 #include "bib_format.c"
+#include "bib_validate.c"
+#include "bib_io.c"
 
 static void
 bib_print_usage(void) {
-    fmt_printf("Usage: bibformat [-i | --output FILE] INPUT.bib\n"
-               "       bibformat --help\n"
-               "\n"
-               "Options:\n"
+    fmt_printf("Usage: bibformat [-i | --output FILE | --check] INPUT.bib\n"
+               "       bibformat --help\n");
+    fmt_printf("\nOptions:\n"
                "  -i                 Change INPUT.bib in place.\n"
                "  -o, --output FILE  Write to FILE or stdout by default.\n"
                "      --field-order LIST  Field priority, comma separated.\n");
     fmt_printf("                          Use 'none' to preserve field order.\n"
                "      --sort-by LIST     Entry keys: key, or field names.\n"
                "                          Use none to preserve entry order.\n");
-    fmt_printf("  -h, --help         Show this help.\n"
+    fmt_printf("      --check         Report if INPUT.bib needs formatting.\n"
+               "  -h, --help         Show this help.\n"
                "\n"
                "Entries sort between comments and special entries.\n");
     return;
@@ -41,6 +43,10 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                                || strequal(arg, "--help"))) {
             options->show_help = true;
             return true;
+        }
+        if (!options_ended && strequal(arg, "--check")) {
+            options->check_only = true;
+            continue;
         }
         if (!options_ended && strequal(arg, "-i")) {
             options->in_place = true;
@@ -91,6 +97,11 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
 
     if (options->input_path == NULL || options->input_path[0] == '\0') {
         error("Missing input .bib filename.\n");
+        return false;
+    }
+    if (options->check_only && (options->in_place
+                                || options->output_path != NULL)) {
+        error("Option --check cannot be combined with -i or --output.\n");
         return false;
     }
     if (options->in_place && options->output_path != NULL) {
@@ -163,8 +174,12 @@ main(int argc, char **argv) {
     BibFieldOrder order = {0};
     BibFieldOrder entry_order = {0};
     bool success;
+    bool needs_format = false;
 
     if (!bib_parse_args(argc, argv, &options)) {
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
     if (options.show_help) {
@@ -174,12 +189,31 @@ main(int argc, char **argv) {
     if (options.output_path != NULL
             && bib_output_is_input(options.input_path, options.output_path)) {
         error("Input and output must be different files.\n");
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
+
+#if OS_UNIX
+    if (options.in_place) {
+        struct stat input_stat;
+
+        if (lstat(options.input_path, &input_stat) == 0
+                && (!S_ISREG(input_stat.st_mode)
+                    || input_stat.st_nlink != 1)) {
+            error("Refusing in-place formatting of a link or special file.\n");
+            fatal(EXIT_FAILURE);
+        }
+    }
+#endif
 
     if (!bib_field_order_init(&order, options.field_order)) {
         bib_field_order_free(&order);
         error("Invalid field priority list. Use comma-separated names.\n");
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
 
@@ -189,6 +223,9 @@ main(int argc, char **argv) {
         bib_field_order_free(&order);
         bib_field_order_free(&entry_order);
         error("Invalid entry sort list. Use comma-separated names.\n");
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
 
@@ -197,6 +234,9 @@ main(int argc, char **argv) {
     if (document.source_len < 0) {
         bib_field_order_free(&order);
         bib_field_order_free(&entry_order);
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
 
@@ -208,6 +248,9 @@ main(int argc, char **argv) {
         bib_field_order_free(&entry_order);
         free2(document.source,
               (document.source_len + 1)*SIZEOF(*document.source));
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
 
@@ -220,6 +263,9 @@ main(int argc, char **argv) {
         bib_field_order_free(&entry_order);
         free2(document.source,
               (document.source_len + 1)*SIZEOF(*document.source));
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
 
@@ -232,12 +278,28 @@ main(int argc, char **argv) {
             error("Could not format bibliography.\n");
         }
         success = false;
+    } else if (!bib_validate_output(&formatted, &order, &entry_order)) {
+        success = false;
+    } else if (options.check_only) {
+        needs_format = document.source_len != formatted.len;
+        if (!needs_format && formatted.len > 0) {
+            needs_format =
+                memcmp64(document.source, formatted.data, formatted.len) != 0;
+        }
+        success = true;
     } else if (options.in_place) {
-        success = write_entire_file(options.input_path, formatted.data,
-                                    formatted.len) >= 0;
+        if (document.source_len == formatted.len
+                && (formatted.len == 0
+                    || memcmp64(document.source, formatted.data,
+                                formatted.len) == 0)) {
+            success = true;
+        } else {
+            success = bib_atomic_write(options.input_path, &formatted,
+                                       &document, true);
+        }
     } else if (options.output_path != NULL) {
-        success = write_entire_file(options.output_path, formatted.data,
-                                    formatted.len) >= 0;
+        success = bib_atomic_write(options.output_path, &formatted,
+                                   &document, false);
     } else {
         success = bib_write_stdout(&formatted);
     }
@@ -249,9 +311,12 @@ main(int argc, char **argv) {
     bib_scan_free(&scan);
     free2(document.source, (document.source_len + 1)*SIZEOF(*document.source));
     if (!success) {
+        if (options.check_only) {
+            exit(2);
+        }
         fatal(EXIT_FAILURE);
     }
-    exit(EXIT_SUCCESS);
+    exit(needs_format ? 1 : EXIT_SUCCESS);
 }
 
 #endif /* MAIN_C */

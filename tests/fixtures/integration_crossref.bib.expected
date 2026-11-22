@@ -1,0 +1,24 @@
+@string{
+  venue               = {Proceedings of the Advanced Energy Symposium},
+}
+
+@inproceedings{zzz_child,
+  title               = {
+  Using an existing power plant for a supplementary energy cycle
+  },
+  booktitle           = venue,
+  crossref            = {aaa_parent},
+}
+@book{aaa_parent,
+  title               = {Energy systems and thermal performance},
+  year                = {2025},
+}
+
+@comment{Entries below are a separate group}
+
+@article{a_entry,
+  title               = {A},
+} 
+@article{z_entry,
+  title               = {Z},
+}

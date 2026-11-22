@@ -1,0 +1,20 @@
+% Use the requested priority for both fields and entries
+@article{b2021,
+  year                = {2021},
+  title               = {Second study},
+  author              = {Beta},
+}
+@article{z2021,
+  year                = {2021},
+  title               = {Last study},
+  author              = {Zebra},
+  annotation          = {
+  A simulation at 60\% load was performed to analyze energy generation under
+  varied conditions and operating temperatures.
+  },
+}
+@article{a2025,
+  year                = {2025},
+  title               = {First study},
+  author              = {Alpha},
+}

@@ -1,6 +1,6 @@
 # bibformat
 
-A C11 BibTeX formatter under development, using `cbase` only.
+A C11 BibTeX formatter using `cbase` only.
 
 ## Build
 
@@ -9,7 +9,7 @@ A C11 BibTeX formatter under development, using `cbase` only.
 ./build.sh test
 ```
 
-## Current CLI (Stage 8)
+## CLI (Stage 9)
 
 ```sh
 bibformat input.bib                  # formatted bibliography to stdout
@@ -19,6 +19,7 @@ bibformat --field-order 'year,author,title' input.bib
 bibformat --field-order none input.bib
 bibformat --sort-by year,author,key input.bib
 bibformat --sort-by none input.bib
+bibformat --check input.bib            # do not write, check formatting status
 bibformat --help
 ```
 
@@ -108,11 +109,40 @@ precede their parent entries even if that overrides the configured sort keys.
 Cycles are rejected with a source diagnostic; dependencies spanning different
 runs are not reordered across fixed boundaries.
 
-The CLI refuses to use the input as `--output`, including through hard
-links and symlinks on Unix. Use `-i` to explicitly overwrite the input
-after parsing and formatting succeed. In-place writes are not yet atomic;
-safe replacement is deferred to Stage 9. Input files are read using
-`cbase`'s `read_entire_file`, which currently supports files smaller than 2 GiB.
+### Validation and safe output
+
+The formatter reparses its generated output and formats it a second time,
+requiring the two outputs to match exactly (idempotence). Validation occurs
+before writing to stdout or to a file. Unsupported or invalid output produces
+an error and does not replace a destination.
+
+`--check` produces no output and never writes the file. Its exit statuses are:
+
+- `0`: input is already formatted according to the selected options;
+- `1`: the formatter would change the file;
+- `2`: an invalid argument, parse error, or formatting/validation failure.
+
+`--check` cannot be combined with `-i` or `--output`. `-i` skips replacement
+when the file is already formatted.
+
+On Unix, `-i` and `--output` write a temporary file in the destination's own
+directory, flush and sync its contents, and atomically rename it into place.
+For an existing file, the mode and owner/group are preserved; a new file uses
+the process umask. After rename, the containing directory is synced when
+supported. If syncing the directory fails, a warning is issued: the replacement
+has already occurred, but its crash durability cannot be guaranteed.
+
+The formatter refuses to replace symlinks, multiply hard-linked paths, and
+non-regular destinations. In-place writes check that the original input bytes
+and filesystem identity have not changed before replacement. `--output` may
+replace an existing regular destination but may not point to the input file or
+one of its links. Atomic replacement is unavailable on non-Unix targets (the
+tool refuses file writes there rather than falling back to truncating writes).
+
+The atomic writer preserves Unix mode bits and ownership, but does not copy
+extended attributes or ACLs. Concurrent filesystem changes between the final
+check and rename remain a potential race. Input reading uses `cbase`'s
+`read_entire_file`, supporting files smaller than 2 GiB.
 
 ## Tests
 
@@ -121,11 +151,17 @@ sorting tests, and golden fixtures in `tests/fixtures/`.
 
 Every `.bib` fixture has a matching `.bib.expected` file. `scan_*` and
 `parse_*` fixtures verify lossless source reconstruction and AST invariants.
-`format_*`, `wrap_*`, `escape_*`, and `sort_*` fixtures compare formatted
-bytes **exactly** with `.expected` and verify idempotence. These fixtures also
+`format_*`, `wrap_*`, `escape_*`, `sort_*`, and `integration_*` fixtures
+compare formatted bytes **exactly** with `.expected` and verify idempotence. These fixtures also
 check the 80-column limit. A fixture may specify a custom field order in an
 optional `.bib.order` file (field priorities) and `.bib.sort` file (entry
 sort priorities), each containing a comma-separated list or `none`.
 Invalid parser fixtures use `.bib.stderr.expected`, and unsupported wrapping
 cases use `.bib.format.stderr.expected`. The runner discovers fixtures
 automatically and does not rewrite golden outputs.
+
+The integration fixtures exercise mixed field and entry sorting, comments as
+fixed boundaries, `crossref`, string macros, combined option overrides,
+UTF-8, long protected titles, escaping, and a multi-entry bibliography. The
+CLI tests verify check-mode exit codes, permission preservation, atomic file
+replacement, unchanged-file no-op behavior, link safety, and failed writes.
