@@ -35,7 +35,7 @@ CPPFLAGS="$CPPFLAGS -I$dir/cbase"
 CFLAGS="$CFLAGS -std=c11"
 CFLAGS="$CFLAGS -Wfatal-errors"
 
-LDFLAGS="$LDFLAGS -lm -lbtparse"
+LDFLAGS="$LDFLAGS -lm"
 
 case "$mode" in
 debug)
@@ -81,7 +81,7 @@ case "$mode" in
 fast_feedback)
     common_build_tags
     trace_on
-    $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS && LC_ALL=C "$exe"
+    $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS && LC_ALL=C "$exe" --help
     trace_off
     ;;
 uninstall)
@@ -98,9 +98,16 @@ check)
     exit
     ;;
 test)
-    TEST_EXTRA_DEFS=-DCBASE_IMPLEMENT \
-    TEST_MAXDEPTH=1 \
-        common_test "$target" .
+    trace_on
+    $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS
+    trace_off
+    ./tests/test_cli.sh "$exe"
+    if [ -n "$(find . -maxdepth 1 -type f -name '*.c' \
+            ! -name 'main.c' -print -quit)" ]; then
+        TEST_EXTRA_DEFS=-DCBASE_IMPLEMENT \
+        TEST_MAXDEPTH=1 \
+            common_test "$target" .
+    fi
     ;;
 cross)
     common_build_tags
