@@ -1,0 +1,15 @@
+@article{alpha,
+  title               = {A},
+}
+
+@article{zeta,
+  title               = {Z},
+}
+ % section marker
+@article{beta,
+  title               = {B},
+}
+
+@article{gamma,
+  title               = {G},
+}

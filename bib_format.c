@@ -204,12 +204,14 @@ bib_write_special(String *output, BibDocument *document,
 
 static bool
 bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
-                            BibFieldOrder *order, String *output,
-                            BibFormatError *diagnostic) {
+                            BibFieldOrder *order, BibFieldOrder *entry_order,
+                            String *output, BibFormatError *diagnostic) {
     int32 entry_index = 0;
+    int32 *slots = NULL;
+    bool success = true;
 
     if (document == NULL || scan == NULL || ast == NULL || output == NULL
-            || order == NULL) {
+            || order == NULL || entry_order == NULL) {
         return false;
     }
     if (diagnostic) {
@@ -223,6 +225,13 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
     }
 #endif
     str_clear(output);
+    success = bib_entry_sort_slots(document, scan, ast, entry_order,
+                                   &slots, diagnostic);
+    if (!success) {
+        str_clear(output);
+        ARRAY_FREE(slots);
+        return false;
+    }
     for (int32 i = 0; i < ARRAY_LEN(scan->sections); i += 1) {
         BibSection *section = &scan->sections[i];
         BibEntry *entry;
@@ -234,41 +243,51 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
             continue;
         }
         if (entry_index >= ARRAY_LEN(ast->entries)) {
-            return false;
+            success = false;
+            break;
         }
-        entry = &ast->entries[entry_index];
-        if (entry->section_index != i) {
-            return false;
-        }
+        entry = &ast->entries[slots[i]];
         entry_index += 1;
         if (section->kind == BIB_SECTION_ENTRY) {
-            if (!bib_write_regular(output, document, section, entry,
+            if (!bib_write_regular(output, document,
+                                   &scan->sections[entry->section_index], entry,
                                    order, diagnostic)) {
-                str_clear(output);
-                return false;
+                success = false;
+                break;
             }
         } else {
             if (!bib_write_special(output, document, section, entry,
                                    diagnostic)) {
-                str_clear(output);
-                return false;
+                success = false;
+                break;
             }
         }
     }
-    return entry_index == ARRAY_LEN(ast->entries);
+    ARRAY_FREE(slots);
+    if (!success || entry_index != ARRAY_LEN(ast->entries)) {
+        str_clear(output);
+        return false;
+    }
+    return true;
 }
 
 bool
 bib_format_document(BibDocument *document, BibScan *scan, BibAst *ast,
                     String *output, BibFormatError *diagnostic) {
     BibFieldOrder order = {0};
+    BibFieldOrder entry_order = {0};
     bool success;
 
     if (!bib_field_order_init(&order, NULL)) {
         return false;
     }
+    if (!bib_field_order_init(&entry_order, "key")) {
+        bib_field_order_free(&order);
+        return false;
+    }
     success = bib_format_document_ordered(document, scan, ast, &order,
-                                          output, diagnostic);
+                                          &entry_order, output, diagnostic);
+    bib_field_order_free(&entry_order);
     bib_field_order_free(&order);
     return success;
 }

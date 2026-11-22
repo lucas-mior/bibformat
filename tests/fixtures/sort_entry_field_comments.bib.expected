@@ -1,0 +1,10 @@
+@article{alpha,
+  author              = {Amy},
+  title               = {A title},
+}
+
+@article{zeta,
+  % important author
+  author              = {Zed},
+  title               = {Z title},
+}

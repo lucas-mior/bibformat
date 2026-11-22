@@ -9,7 +9,7 @@ A C11 BibTeX formatter under development, using `cbase` only.
 ./build.sh test
 ```
 
-## Current CLI (Stage 7)
+## Current CLI (Stage 8)
 
 ```sh
 bibformat input.bib                  # formatted bibliography to stdout
@@ -17,6 +17,8 @@ bibformat -i input.bib               # format the input file in place
 bibformat -o output.bib input.bib    # formatted bibliography to another file
 bibformat --field-order 'year,author,title' input.bib
 bibformat --field-order none input.bib
+bibformat --sort-by year,author,key input.bib
+bibformat --sort-by none input.bib
 bibformat --help
 ```
 
@@ -81,13 +83,36 @@ Standalone comments after the final field remain at the end of the entry.
 Comments between parts of a concatenated value, or between a field name and
 its value, cause that particular field to be preserved verbatim to prevent
 comment loss. Such preserved fields can retain noncanonical formatting and
-unescaped percent signs. Top-level comments and special entries stay in their
-original positions; sorting bibliography **entries** is deferred to Stage 8.
+unescaped percent signs. Top-level comments and special entries stay at their
+original positions.
 
-The CLI refuses to use the input as `--output`, including through hard links
-and symlinks on Unix. Use `-i` to explicitly overwrite the input after it has
-been parsed and formatted successfully. Input files are read using `cbase`'s
-`read_entire_file`, which currently supports files smaller than 2 GiB.
+### Entry ordering
+
+By default entries are sorted case-insensitively by citation key. Use
+`--sort-by 'year,author,title'` to sort by multiple fields; the citation key
+always serves as the final tie-breaker. Missing fields sort after present
+fields, and equal keys preserve their original relative order. Unexpanded
+values are compared lexicographically, ignoring ASCII case and normalizing
+whitespace for stable reformatting. Macros are not evaluated. Use
+`--sort-by none` to disable entry ordering.
+
+Top-level `%` comments are **fixed sorting boundaries**, not comments attached
+to the next entry. The formatter sorts ordinary entries only within each run
+of entries separated by whitespace. Non-whitespace top-level text, `@comment`,
+`@string`, and `@preamble` also delimit runs and remain at fixed positions.
+Whitespace between entries remains at its original position. An entry's own
+field comments move with its fields and entry.
+
+Within one sortable run, `crossref` dependencies require child entries to
+precede their parent entries even if that overrides the configured sort keys.
+Cycles are rejected with a source diagnostic; dependencies spanning different
+runs are not reordered across fixed boundaries.
+
+The CLI refuses to use the input as `--output`, including through hard
+links and symlinks on Unix. Use `-i` to explicitly overwrite the input
+after parsing and formatting succeed. In-place writes are not yet atomic;
+safe replacement is deferred to Stage 9. Input files are read using
+`cbase`'s `read_entire_file`, which currently supports files smaller than 2 GiB.
 
 ## Tests
 
@@ -96,10 +121,11 @@ sorting tests, and golden fixtures in `tests/fixtures/`.
 
 Every `.bib` fixture has a matching `.bib.expected` file. `scan_*` and
 `parse_*` fixtures verify lossless source reconstruction and AST invariants.
-`format_*`, `wrap_*`, `escape_*`, and `sort_fields*` fixtures compare formatted
+`format_*`, `wrap_*`, `escape_*`, and `sort_*` fixtures compare formatted
 bytes **exactly** with `.expected` and verify idempotence. These fixtures also
 check the 80-column limit. A fixture may specify a custom field order in an
-optional `.bib.order` file (one comma-separated priority list or `none`).
+optional `.bib.order` file (field priorities) and `.bib.sort` file (entry
+sort priorities), each containing a comma-separated list or `none`.
 Invalid parser fixtures use `.bib.stderr.expected`, and unsupported wrapping
 cases use `.bib.format.stderr.expected`. The runner discovers fixtures
 automatically and does not rewrite golden outputs.

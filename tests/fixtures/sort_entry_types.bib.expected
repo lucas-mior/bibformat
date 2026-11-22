@@ -1,0 +1,7 @@
+@book{alpha,
+  title               = {Text},
+}
+
+@article{zeta,
+  title               = {Text},
+}

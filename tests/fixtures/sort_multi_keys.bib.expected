@@ -1,0 +1,14 @@
+@article{a,
+  author              = {Bob},
+  year                = {2023},
+}
+
+@article{b,
+  author              = {Alice},
+  year                = {2024},
+}
+
+@article{c,
+  author              = {Zoe},
+  year                = {2024},
+}

@@ -1,0 +1,11 @@
+@article{z_child,
+  crossref            = {a_middle},
+}
+
+@article{a_middle,
+  crossref            = {m_parent},
+}
+
+@article{m_parent,
+  title               = {Root},
+}

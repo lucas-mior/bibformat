@@ -233,6 +233,286 @@ bib_sorted_entry_free(BibSortedEntry *sorted) {
     return;
 }
 
+typedef struct BibEntrySortSlot {
+    int32 section_index;
+    int32 entry_index;
+    int32 blockers;
+    bool placed;
+} BibEntrySortSlot;
+
+static bool
+bib_sort_is_whitespace(BibDocument *document, BibSpan range) {
+    for (int32 i = range.start; i < range.end; i += 1) {
+        char ch = document->source[i];
+
+        if (ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static BibSpan
+bib_entry_sort_value(BibDocument *document, BibEntry *entry,
+                     BibFieldPriority *priority) {
+    BibSpan range = {-1, -1};
+
+    if (bib_sort_name_equal(priority->name, priority->length, "key", 3)) {
+        return entry->key;
+    }
+    for (int32 i = 0; i < ARRAY_LEN(entry->fields); i += 1) {
+        BibField *field = &entry->fields[i];
+        int32 length = field->name.end - field->name.start;
+
+        if (!bib_sort_name_equal(document->source + field->name.start,
+                                 length, priority->name, priority->length)) {
+            continue;
+        }
+        range = field->value.range;
+        if (ARRAY_LEN(field->value.parts) == 1) {
+            BibValuePart *part = &field->value.parts[0];
+
+            range = part->range;
+            if (part->kind != BIB_VALUE_BARE) {
+                range.start += 1;
+                range.end -= 1;
+            }
+        }
+        while (range.start < range.end
+                && bib_sort_is_space(document->source[range.start])) {
+            range.start += 1;
+        }
+        while (range.end > range.start
+                && bib_sort_is_space(document->source[range.end - 1])) {
+            range.end -= 1;
+        }
+        return range;
+    }
+    return range;
+}
+
+static bool
+bib_sort_value_space(char ch) {
+    return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
+}
+
+static int32
+bib_sort_next_character(BibDocument *document, BibSpan span, int32 *pos) {
+    char *source = document->source;
+
+    if (*pos == span.start) {
+        while (*pos < span.end && bib_sort_value_space(source[*pos])) {
+            *pos += 1;
+        }
+    }
+    if (*pos >= span.end) {
+        return -1;
+    }
+    if (bib_sort_value_space(source[*pos])) {
+        while (*pos < span.end && bib_sort_value_space(source[*pos])) {
+            *pos += 1;
+        }
+        return *pos >= span.end ? -1 : ' ';
+    }
+    return (uint8)bib_sort_lower(source[(*pos)++]);
+}
+
+static int32
+bib_sort_compare_spans(BibDocument *document, BibSpan left, BibSpan right) {
+    int32 l_pos = left.start;
+    int32 r_pos = right.start;
+
+    if (left.start < 0 || right.start < 0) {
+        return left.start < 0 ? (right.start < 0 ? 0 : 1) : -1;
+    }
+    while (true) {
+        int32 l = bib_sort_next_character(document, left, &l_pos);
+        int32 r = bib_sort_next_character(document, right, &r_pos);
+
+        if (l != r) {
+            return l < r ? -1 : 1;
+        }
+        if (l < 0) {
+            return 0;
+        }
+    }
+}
+
+static int32
+bib_entry_sort_compare(BibDocument *document, BibEntry *left,
+                       BibEntry *right, BibFieldOrder *order) {
+    for (int32 i = 0; i < ARRAY_LEN(order->priorities); i += 1) {
+        BibFieldPriority *priority = &order->priorities[i];
+        BibSpan l = bib_entry_sort_value(document, left, priority);
+        BibSpan r = bib_entry_sort_value(document, right, priority);
+        int32 comparison = bib_sort_compare_spans(document, l, r);
+
+        if (comparison != 0) {
+            return comparison;
+        }
+    }
+    return bib_sort_compare_spans(document, left->key, right->key);
+}
+
+static bool
+bib_entry_crossref_is(BibDocument *document, BibEntry *child,
+                      BibEntry *parent) {
+    for (int32 i = 0; i < ARRAY_LEN(child->fields); i += 1) {
+        BibField *field = &child->fields[i];
+        BibSpan value;
+        BibValuePart *part;
+        int32 len = field->name.end - field->name.start;
+
+        if (!bib_sort_name_equal(document->source + field->name.start,
+                                 len, "crossref", 8)
+                || ARRAY_LEN(field->value.parts) != 1) {
+            continue;
+        }
+        part = &field->value.parts[0];
+        value = part->range;
+        if (part->kind != BIB_VALUE_BARE) {
+            value.start += 1;
+            value.end -= 1;
+        }
+        while (value.start < value.end
+                && bib_sort_value_space(document->source[value.start])) {
+            value.start += 1;
+        }
+        while (value.end > value.start
+                && bib_sort_value_space(document->source[value.end - 1])) {
+            value.end -= 1;
+        }
+        if (value.end - value.start != parent->key.end - parent->key.start) {
+            continue;
+        }
+        if (memcmp64(document->source + value.start,
+                     document->source + parent->key.start,
+                     value.end - value.start) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool
+bib_sort_entry_run(BibDocument *document, BibAst *ast,
+                   BibFieldOrder *order, BibEntrySortSlot *items,
+                   int32 *slots, BibFormatError *diagnostic) {
+    int32 count = ARRAY_LEN(items);
+
+    if (count < 2 || ARRAY_LEN(order->priorities) == 0) {
+        return true;
+    }
+    for (int32 i = 0; i < count; i += 1) {
+        for (int32 j = 0; j < count; j += 1) {
+            BibEntry *child = &ast->entries[items[j].entry_index];
+            BibEntry *parent = &ast->entries[items[i].entry_index];
+
+            if (i != j && bib_entry_crossref_is(document, child, parent)) {
+                items[i].blockers += 1;
+            }
+        }
+    }
+    for (int32 pos = 0; pos < count; pos += 1) {
+        int32 best = -1;
+
+        for (int32 i = 0; i < count; i += 1) {
+            BibEntry *candidate;
+            BibEntry *current;
+
+            if (items[i].placed || items[i].blockers > 0) {
+                continue;
+            }
+            if (best < 0) {
+                best = i;
+                continue;
+            }
+            candidate = &ast->entries[items[i].entry_index];
+            current = &ast->entries[items[best].entry_index];
+            if (bib_entry_sort_compare(document, candidate, current,
+                                       order) < 0) {
+                best = i;
+            }
+        }
+        if (best < 0) {
+            if (diagnostic) {
+                diagnostic->message = "Cyclic crossref dependencies";
+                diagnostic->offset =
+                    ast->entries[items[0].entry_index].key.start;
+            }
+            return false;
+        }
+        items[best].placed = true;
+        slots[items[pos].section_index] = items[best].entry_index;
+        for (int32 i = 0; i < count; i += 1) {
+            BibEntry *child = &ast->entries[items[best].entry_index];
+            BibEntry *parent = &ast->entries[items[i].entry_index];
+
+            if (!items[i].placed
+                    && bib_entry_crossref_is(document, child, parent)) {
+                items[i].blockers -= 1;
+            }
+        }
+    }
+    return true;
+}
+
+static bool
+bib_entry_sort_slots(BibDocument *document, BibScan *scan, BibAst *ast,
+                     BibFieldOrder *order, int32 **slots,
+                     BibFormatError *diagnostic) {
+    for (int32 i = 0; i < ARRAY_LEN(scan->sections); i += 1) {
+        int32 empty = -1;
+
+        ARRAY_PUSH(*slots, empty);
+    }
+    for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+        int32 section = ast->entries[i].section_index;
+
+        if (section < 0 || section >= ARRAY_LEN(*slots)
+                || (*slots)[section] >= 0) {
+            return false;
+        }
+        (*slots)[section] = i;
+    }
+    for (int32 start = 0; start < ARRAY_LEN(scan->sections); start += 1) {
+        BibEntrySortSlot *items = NULL;
+        bool success;
+        int32 end;
+
+        if (scan->sections[start].kind != BIB_SECTION_ENTRY) {
+            continue;
+        }
+        end = start;
+        while (end < ARRAY_LEN(scan->sections)) {
+            BibSection *section = &scan->sections[end];
+
+            if (section->kind == BIB_SECTION_ENTRY) {
+                BibEntrySortSlot item = {0};
+
+                item.section_index = end;
+                item.entry_index = (*slots)[end];
+                ARRAY_PUSH(items, item);
+            } else if (section->kind != BIB_SECTION_TEXT
+                    || !bib_sort_is_whitespace(document, section->range)) {
+                break;
+            }
+            end += 1;
+        }
+        success = true;
+        if (ARRAY_LEN(items) > 1 && ARRAY_LEN(order->priorities) > 0) {
+            success = bib_sort_entry_run(document, ast, order, items,
+                                         *slots, diagnostic);
+        }
+        ARRAY_FREE(items);
+        if (!success) {
+            return false;
+        }
+        start = end - 1;
+    }
+    return true;
+}
+
 #if TESTING_bib_sort
 #define CBASE_IMPLEMENT 1
 #include "cbase.h"

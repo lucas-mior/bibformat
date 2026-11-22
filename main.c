@@ -18,9 +18,11 @@ bib_print_usage(void) {
                "  -o, --output FILE  Write to FILE or stdout by default.\n"
                "      --field-order LIST  Field priority, comma separated.\n");
     fmt_printf("                          Use 'none' to preserve field order.\n"
-               "  -h, --help         Show this help.\n"
+               "      --sort-by LIST     Entry keys: key, or field names.\n"
+               "                          Use none to preserve entry order.\n");
+    fmt_printf("  -h, --help         Show this help.\n"
                "\n"
-               "Stage 7 sorts fields and preserves field comments.\n");
+               "Entries sort between comments and special entries.\n");
     return;
 }
 
@@ -65,6 +67,15 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             }
             i += 1;
             options->field_order = argv[i];
+            continue;
+        }
+        if (!options_ended && strequal(arg, "--sort-by")) {
+            if (options->entry_order != NULL || i + 1 >= argc) {
+                error("Option %s requires one sort list.\n", arg);
+                return false;
+            }
+            i += 1;
+            options->entry_order = argv[i];
             continue;
         }
         if (!options_ended && arg[0] == '-') {
@@ -150,6 +161,7 @@ main(int argc, char **argv) {
     String formatted = {0};
     BibFormatError diagnostic = {0};
     BibFieldOrder order = {0};
+    BibFieldOrder entry_order = {0};
     bool success;
 
     if (!bib_parse_args(argc, argv, &options)) {
@@ -171,9 +183,20 @@ main(int argc, char **argv) {
         fatal(EXIT_FAILURE);
     }
 
+    if (!bib_field_order_init(&entry_order,
+                              options.entry_order ? options.entry_order
+                                                  : "key")) {
+        bib_field_order_free(&order);
+        bib_field_order_free(&entry_order);
+        error("Invalid entry sort list. Use comma-separated names.\n");
+        fatal(EXIT_FAILURE);
+    }
+
     document.source_len = read_entire_file(options.input_path,
                                            &document.source);
     if (document.source_len < 0) {
+        bib_field_order_free(&order);
+        bib_field_order_free(&entry_order);
         fatal(EXIT_FAILURE);
     }
 
@@ -181,6 +204,8 @@ main(int argc, char **argv) {
         bib_print_source_error(&document, scan.error_offset, scan.message,
                                options.input_path);
         bib_scan_free(&scan);
+        bib_field_order_free(&order);
+        bib_field_order_free(&entry_order);
         free2(document.source,
               (document.source_len + 1)*SIZEOF(*document.source));
         fatal(EXIT_FAILURE);
@@ -191,13 +216,15 @@ main(int argc, char **argv) {
                                options.input_path);
         bib_ast_free(&ast);
         bib_scan_free(&scan);
+        bib_field_order_free(&order);
+        bib_field_order_free(&entry_order);
         free2(document.source,
               (document.source_len + 1)*SIZEOF(*document.source));
         fatal(EXIT_FAILURE);
     }
 
     if (!bib_format_document_ordered(&document, &scan, &ast, &order,
-                                     &formatted, &diagnostic)) {
+                                     &entry_order, &formatted, &diagnostic)) {
         if (diagnostic.message) {
             bib_print_source_error(&document, diagnostic.offset,
                                    diagnostic.message, options.input_path);
@@ -216,6 +243,7 @@ main(int argc, char **argv) {
     }
     str_free(&formatted);
     bib_field_order_free(&order);
+    bib_field_order_free(&entry_order);
 
     bib_ast_free(&ast);
     bib_scan_free(&scan);

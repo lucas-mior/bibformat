@@ -1,0 +1,17 @@
+@article{alpha,
+  title               = {A},
+}
+
+@article{zeta,
+  title               = {Z},
+}
+
+TEXT BOUNDARY
+
+@article{beta,
+  title               = {B},
+}
+
+@article{gamma,
+  title               = {G},
+}

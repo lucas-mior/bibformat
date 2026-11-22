@@ -1,0 +1,8 @@
+@article{z_child,
+  title               = {Child},
+  crossref            = {a_parent},
+}
+
+@article{a_parent,
+  title               = {Parent},
+}

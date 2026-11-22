@@ -195,4 +195,53 @@ if "$program" --field-order > /dev/null 2>&1; then
 fi
 
 cmp "$tmpdir/input.bib" "$tmpdir/hardlink.bib"
+
+"$program" --sort-by key tests/fixtures/sort_entries.bib \
+    > "$tmpdir/sorted.bib"
+cmp tests/fixtures/sort_entries.bib.expected "$tmpdir/sorted.bib"
+
+"$program" --sort-by year tests/fixtures/sort_by_year.bib \
+    > "$tmpdir/sorted_year.bib"
+cmp tests/fixtures/sort_by_year.bib.expected "$tmpdir/sorted_year.bib"
+
+"$program" --sort-by none tests/fixtures/sort_disabled.bib \
+    > "$tmpdir/unsorted.bib"
+cmp tests/fixtures/sort_disabled.bib.expected "$tmpdir/unsorted.bib"
+
+for sort in '' 'year,' 'year,YEAR' 'year,,author' '!illegal'; do
+    if "$program" --sort-by "$sort" tests/fixtures/sort_entries.bib \
+            > "$tmpdir/invalid-sort.out" 2> "$tmpdir/invalid-sort.err"; then
+        echo "Invalid entry sort accepted: $sort" >&2
+        exit 1
+    fi
+done
+
+if "$program" -o "$tmpdir/cycle.bib" \
+        tests/fixtures/sort_crossref_cycle.bib \
+        > "$tmpdir/cycle.stdout" 2> "$tmpdir/cycle.stderr"; then
+    echo 'Cyclic crossref accepted' >&2
+    exit 1
+fi
+if [ -e "$tmpdir/cycle.bib" ] || [ -s "$tmpdir/cycle.stdout" ]; then
+    echo 'Cyclic crossref produced output' >&2
+    exit 1
+fi
+grep -q 'Cyclic crossref dependencies' "$tmpdir/cycle.stderr"
+
+cp tests/fixtures/sort_entries.bib "$tmpdir/in-place-sort.bib"
+"$program" -i --sort-by key "$tmpdir/in-place-sort.bib" \
+    > "$tmpdir/in-place-sort.stdout"
+cmp tests/fixtures/sort_entries.bib.expected "$tmpdir/in-place-sort.bib"
+if [ -s "$tmpdir/in-place-sort.stdout" ]; then
+    echo 'In-place entry sorting produced output on stdout' >&2
+    exit 1
+fi
+
+cp tests/fixtures/sort_crossref_cycle.bib "$tmpdir/in-place-cycle.bib"
+cp "$tmpdir/in-place-cycle.bib" "$tmpdir/in-place-cycle.original"
+if "$program" -i "$tmpdir/in-place-cycle.bib" > /dev/null 2>&1; then
+    echo 'Cyclic crossref was accepted for in-place formatting' >&2
+    exit 1
+fi
+cmp "$tmpdir/in-place-cycle.original" "$tmpdir/in-place-cycle.bib"
 printf 'CLI tests passed.\n'
