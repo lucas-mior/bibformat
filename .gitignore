@@ -1,2 +1,7 @@
 *CuSb9Ofs
 cbase/csanecheck
+bin/
+.cache/
+.tags.vim
+tags
+*.bin

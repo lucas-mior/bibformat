@@ -35,7 +35,7 @@ CPPFLAGS="$CPPFLAGS -I$dir/cbase"
 CFLAGS="$CFLAGS -std=c11"
 CFLAGS="$CFLAGS -Wfatal-errors"
 
-LDFLAGS="$LDFLAGS -lm"
+LDFLAGS="$LDFLAGS -lm -lbtparse"
 
 case "$mode" in
 debug)
