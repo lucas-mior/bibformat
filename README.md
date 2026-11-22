@@ -13,6 +13,7 @@ A C11 BibTeX formatter under development, using `cbase` only.
 
 ```sh
 bibformat input.bib                  # formatted bibliography to stdout
+bibformat -i input.bib               # format the input file in place
 bibformat -o output.bib input.bib    # formatted bibliography to another file
 bibformat --field-order 'year,author,title' input.bib
 bibformat --field-order none input.bib
@@ -83,10 +84,10 @@ comment loss. Such preserved fields can retain noncanonical formatting and
 unescaped percent signs. Top-level comments and special entries stay in their
 original positions; sorting bibliography **entries** is deferred to Stage 8.
 
-The CLI refuses to overwrite the input, including through hard links and
-symlinks on Unix. Input files are read using `cbase`'s `read_entire_file`,
-which currently supports files smaller than 2 GiB. Safe in-place replacement
-is deferred to a later stage.
+The CLI refuses to use the input as `--output`, including through hard links
+and symlinks on Unix. Use `-i` to explicitly overwrite the input after it has
+been parsed and formatted successfully. Input files are read using `cbase`'s
+`read_entire_file`, which currently supports files smaller than 2 GiB.
 
 ## Tests
 

@@ -24,6 +24,14 @@ cmp "$tmpdir/expected.bib" "$tmpdir/output.bib"
 "$program" --output "$tmpdir/output2.bib" -- "$tmpdir/input.bib"
 cmp "$tmpdir/expected.bib" "$tmpdir/output2.bib"
 
+cp "$tmpdir/input.bib" "$tmpdir/in-place.bib"
+"$program" -i "$tmpdir/in-place.bib" > "$tmpdir/in-place.stdout"
+cmp "$tmpdir/expected.bib" "$tmpdir/in-place.bib"
+if [ -s "$tmpdir/in-place.stdout" ]; then
+    echo 'In-place formatting produced output on stdout' >&2
+    exit 1
+fi
+
 : > "$tmpdir/empty.bib"
 "$program" "$tmpdir/empty.bib" > "$tmpdir/empty-output.bib"
 cmp "$tmpdir/empty.bib" "$tmpdir/empty-output.bib"
@@ -41,6 +49,11 @@ if "$program" --unknown "$tmpdir/input.bib" > /dev/null 2>&1; then
 fi
 if "$program" -o > /dev/null 2>&1; then
     echo 'Missing output was accepted' >&2
+    exit 1
+fi
+if "$program" -i -o "$tmpdir/output.bib" "$tmpdir/input.bib" \
+        > /dev/null 2>&1; then
+    echo 'In-place formatting was combined with an output file' >&2
     exit 1
 fi
 if "$program" "$tmpdir/input.bib" "$tmpdir/empty.bib" \
@@ -74,6 +87,12 @@ fi
 
 
 printf '@article{invalid, title = {Unclosed}\n' > "$tmpdir/invalid.bib"
+cp "$tmpdir/invalid.bib" "$tmpdir/invalid.original"
+if "$program" -i "$tmpdir/invalid.bib" > /dev/null 2>&1; then
+    echo 'Unclosed entry was accepted for in-place formatting' >&2
+    exit 1
+fi
+cmp "$tmpdir/invalid.original" "$tmpdir/invalid.bib"
 if "$program" -o "$tmpdir/invalid-output.bib" "$tmpdir/invalid.bib" \
         > "$tmpdir/invalid.stdout" 2> "$tmpdir/invalid.stderr"; then
     echo 'Unclosed entry was accepted' >&2

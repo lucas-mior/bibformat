@@ -10,10 +10,11 @@
 
 static void
 bib_print_usage(void) {
-    fmt_printf("Usage: bibformat [--output FILE] INPUT.bib\n"
+    fmt_printf("Usage: bibformat [-i | --output FILE] INPUT.bib\n"
                "       bibformat --help\n"
                "\n"
                "Options:\n"
+               "  -i                 Change INPUT.bib in place.\n"
                "  -o, --output FILE  Write to FILE or stdout by default.\n"
                "      --field-order LIST  Field priority, comma separated.\n");
     fmt_printf("                          Use 'none' to preserve field order.\n"
@@ -38,6 +39,10 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                                || strequal(arg, "--help"))) {
             options->show_help = true;
             return true;
+        }
+        if (!options_ended && strequal(arg, "-i")) {
+            options->in_place = true;
+            continue;
         }
         if (!options_ended && (strequal(arg, "-o")
                                || strequal(arg, "--output"))) {
@@ -75,6 +80,10 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
 
     if (options->input_path == NULL || options->input_path[0] == '\0') {
         error("Missing input .bib filename.\n");
+        return false;
+    }
+    if (options->in_place && options->output_path != NULL) {
+        error("Options -i and --output cannot be used together.\n");
         return false;
     }
     return true;
@@ -196,6 +205,9 @@ main(int argc, char **argv) {
             error("Could not format bibliography.\n");
         }
         success = false;
+    } else if (options.in_place) {
+        success = write_entire_file(options.input_path, formatted.data,
+                                    formatted.len) >= 0;
     } else if (options.output_path != NULL) {
         success = write_entire_file(options.output_path, formatted.data,
                                     formatted.len) >= 0;

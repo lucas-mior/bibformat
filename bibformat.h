@@ -7,6 +7,7 @@ typedef struct BibOptions {
     char *input_path;
     char *output_path;
     char *field_order;
+    bool in_place;
     bool show_help;
 } BibOptions;
 
