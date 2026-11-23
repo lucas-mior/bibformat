@@ -197,6 +197,7 @@ main(int argc, char **argv) {
     bool success;
     bool needs_format = false;
     bool entry_order_valid;
+    int32 entry_count = 0;
 
     if (!bib_parse_args(argc, argv, &options)) {
         if (options.check_only) {
@@ -299,6 +300,13 @@ main(int argc, char **argv) {
         }
         fatal(EXIT_FAILURE);
     }
+
+    for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+        if (scan.sections[i].kind == BIB_SECTION_ENTRY) {
+            entry_count += 1;
+        }
+    }
+    error2("Entries found in %s: %d\n", options.input_path, entry_count);
 
     if (!bib_format_document_dedup(&document, &scan, &ast, &order,
                                    &entry_order, &formatted, &diagnostic,
