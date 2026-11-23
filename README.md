@@ -101,8 +101,8 @@ Stage 7 sorts fields within ordinary entries, with case-insensitive priorities.
 The default priority is:
 
 ```text
-author,editor,title,journal,booktitle,year,volume,number,pages,publisher,
-address,month,doi,url,annotation,abstract,note
+author,year,title,doi,editor,journal,booktitle,volume,number,pages,
+publisher,address,month,url,annotation,abstract,note
 ```
 
 Pass `--field-order 'year,author,title'` to replace this list. Unlisted fields
