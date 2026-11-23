@@ -34,7 +34,7 @@ typedef struct BibSortedEntry {
 } BibSortedEntry;
 
 static char bib_default_field_order[] =
-    "author,editor,title,journal,booktitle,year,volume,number,pages,"
+    "author,title,editor,journal,booktitle,year,volume,number,pages,"
     "publisher,address,month,doi,url,annotation,abstract,note";
 
 static char
