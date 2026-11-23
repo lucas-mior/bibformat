@@ -191,3 +191,9 @@ fixed boundaries, `crossref`, string macros, combined option overrides,
 UTF-8, long protected titles, escaping, and a multi-entry bibliography. The
 CLI tests verify check-mode exit codes, permission preservation, atomic file
 replacement, unchanged-file no-op behavior, link safety, and failed writes.
+
+Top-level `%` comment blocks retain their position. Existing leading blank
+lines, blank lines separating comment groups, and blank lines between a
+comment and the next entry are preserved exactly. Wrapping a long comment
+changes only the comment's physical lines, not its surrounding separators.
+The golden fixtures named `format_header_*.bib` cover these boundaries.

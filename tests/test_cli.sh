@@ -32,6 +32,16 @@ if [ -s "$tmpdir/in-place.stdout" ]; then
     exit 1
 fi
 
+# Header comments retain their leading and following blank lines.
+header_input=tests/fixtures/format_header_asmestyle.bib
+header_expected="$header_input.expected"
+"$program" "$header_input" > "$tmpdir/header.stdout"
+cmp "$header_expected" "$tmpdir/header.stdout"
+cp "$header_input" "$tmpdir/header-in-place.bib"
+"$program" -i "$tmpdir/header-in-place.bib"
+cmp "$header_expected" "$tmpdir/header-in-place.bib"
+"$program" --check "$tmpdir/header-in-place.bib"
+
 : > "$tmpdir/empty.bib"
 "$program" "$tmpdir/empty.bib" > "$tmpdir/empty-output.bib"
 cmp "$tmpdir/empty.bib" "$tmpdir/empty-output.bib"
