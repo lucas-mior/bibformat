@@ -51,11 +51,6 @@ bib_sort_name_equal(char *left, int32 left_len, char *right, int32 right_len) {
 }
 
 static bool
-bib_sort_is_space(char ch) {
-    return ch == ' ' || ch == '\t';
-}
-
-static bool
 bib_field_order_init(BibFieldOrder *order, char *spec) {
     int32 pos = 0;
     int32 len;
@@ -73,7 +68,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec) {
     while (pos < len) {
         BibFieldPriority item = {0};
 
-        while (pos < len && bib_sort_is_space(spec[pos])) {
+        while (pos < len && is_space(spec[pos])) {
             pos += 1;
         }
         item.name = spec + pos;
@@ -91,7 +86,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec) {
         if (item.length == 0) {
             return false;
         }
-        while (pos < len && bib_sort_is_space(spec[pos])) {
+        while (pos < len && is_space(spec[pos])) {
             pos += 1;
         }
         if (pos < len && spec[pos] != ',') {
@@ -285,11 +280,11 @@ bib_entry_sort_value(BibDocument *document, BibEntry *entry,
             }
         }
         while (range.start < range.end
-                && bib_sort_is_space(document->source[range.start])) {
+                && is_space(document->source[range.start])) {
             range.start += 1;
         }
         while (range.end > range.start
-                && bib_sort_is_space(document->source[range.end - 1])) {
+                && is_space(document->source[range.end - 1])) {
             range.end -= 1;
         }
         return range;

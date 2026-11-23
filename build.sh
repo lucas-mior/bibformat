@@ -105,20 +105,25 @@ test)
     $CC $CPPFLAGS $CFLAGS -I. -o bin/bibformat_fixtures \
         tests/test_fixtures.c $LDFLAGS
     ./bin/bibformat_fixtures
-    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_tokenize_test \
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_tokenize=1 \
+        -o bin/bibformat_tokenize_test \
         bib_tokenize.c $LDFLAGS
     ./bin/bibformat_tokenize_test
-    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_parse_test bib_parse.c $LDFLAGS
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_parse=1 \
+        -o bin/bibformat_parse_test bib_parse.c $LDFLAGS
     ./bin/bibformat_parse_test
-    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_format_test \
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_format=1 \
+        -o bin/bibformat_format_test \
         bib_format.c $LDFLAGS
     ./bin/bibformat_format_test
-    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_wrap_test bib_wrap.c $LDFLAGS
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_wrap=1 \
+        -o bin/bibformat_wrap_test bib_wrap.c $LDFLAGS
     ./bin/bibformat_wrap_test
-    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_sort_test bib_sort.c $LDFLAGS
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_sort=1 \
+        -o bin/bibformat_sort_test bib_sort.c $LDFLAGS
     ./bin/bibformat_sort_test
-    $CC $CPPFLAGS $CFLAGS -o bin/bibformat_escape_test \
-\
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_escape=1 \
+        -o bin/bibformat_escape_test \
         bib_escape.c $LDFLAGS
     ./bin/bibformat_escape_test
     ;;
