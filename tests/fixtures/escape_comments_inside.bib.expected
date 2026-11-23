@@ -1,5 +1,5 @@
 @article{inner,
   % Retain 100% of this field comment
-  year                = {2024},
-  note                = {80\% before the internal comment},
+  year = {2024},
+  note = {80\% before the internal comment},
 }

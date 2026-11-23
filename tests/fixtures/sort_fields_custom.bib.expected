@@ -1,6 +1,6 @@
 @article{custom,
-  year                = {2021},
-  annotation          = {A note},
-  title               = {Title},
-  author              = {Someone},
+  year = {2021},
+  annotation = {A note},
+  title = {Title},
+  author = {Someone},
 }

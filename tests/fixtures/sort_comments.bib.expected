@@ -1,17 +1,17 @@
 % Early references
 @article{alpha,
-  title               = {A},
+  title = {A},
 }
 
 @article{zeta,
-  title               = {Z},
+  title = {Z},
 }
 
 % Later references
 @article{beta,
-  title               = {B},
+  title = {B},
 }
 
 @article{gamma,
-  title               = {G},
+  title = {G},
 }

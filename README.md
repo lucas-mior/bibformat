@@ -28,10 +28,10 @@ entries, `@string`, `@preamble`, and `@comment`. The parser records citation
 keys, fields, and braced, quoted, or bare value parts, including `#`
 concatenations, as original byte ranges.
 
-The formatter uses two-space field indentation, aligned `=` operators (column
-23), lowercase entry types and field names, braced string literals, and trailing
-commas. `#` concatenations preserve their component values; macros are never
-expanded. Ordinary parenthesized entries are normalized to braces.
+The formatter uses two-space field indentation, exactly one space on each
+side of `=`, lowercase entry types and field names, braced string literals,
+and trailing commas. `#` concatenations preserve their component values;
+macros are never expanded. Ordinary parenthesized entries are normalized to braces.
 
 Long braced and quoted values wrap at whitespace boundaries up to 80 UTF-8
 display columns. Short values stay on one line with their original internal
@@ -41,7 +41,7 @@ braces; the final word and closing braces stay together on the same line.
 For example:
 
 ```bibtex
-  title               =
+  title =
     {{Part-Load Performance Analysis of a Modular Biomass Boiler With a Combined
       Heat and Power Industrial Rankine Cycle and Supplementary sCO$_2$ Brayton
       Cycle}},

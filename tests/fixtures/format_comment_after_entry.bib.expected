@@ -1,7 +1,7 @@
 @article{a,
-  title               = {A},
+  title = {A},
 } % This is a very long comment on the entry after its closing brace which needs
 % to wrap to the next line without becoming part of the entry.
 @article{b,
-  title               = {B},
+  title = {B},
 }

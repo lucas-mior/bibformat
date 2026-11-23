@@ -2,5 +2,5 @@
 % An existing initial blank line must not disappear.
 
 @misc{first,
-  title               = {A},
+  title = {A},
 }

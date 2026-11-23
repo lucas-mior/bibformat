@@ -1,4 +1,4 @@
 @book{short,
-  title               = {Modeling of biomass boilers},
-  note                = {Short note.},
+  title = {Modeling of biomass boilers},
+  note = {Short note.},
 }

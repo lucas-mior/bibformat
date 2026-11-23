@@ -1,4 +1,4 @@
 @misc{ex,
-  url                 = {https://example.org/a},
-  note                = abc # { XYZ } # month,
+  url = {https://example.org/a},
+  note = abc # { XYZ } # month,
 }

@@ -1,7 +1,7 @@
 @article{x,
-  title               = {lower},
+  title = {lower},
 }
 
 @article{X,
-  title               = {upper},
+  title = {upper},
 }

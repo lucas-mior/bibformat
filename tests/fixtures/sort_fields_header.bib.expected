@@ -1,5 +1,5 @@
 @article{header,
   % comment for title
-  title               = {title},
-  year                = {2022},
+  title = {title},
+  year = {2022},
 }

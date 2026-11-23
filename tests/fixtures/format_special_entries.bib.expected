@@ -1,5 +1,5 @@
 @string{
-  abb                 = {IEEE},
+  abb = {IEEE},
 }
 @preamble{{prefix} # style}
 @Comment{An @article{fake} block}

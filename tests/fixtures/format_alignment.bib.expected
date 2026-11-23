@@ -1,5 +1,5 @@
 @book{k,
-  annotation          = {description},
-  a                   = {x},
+  annotation = {description},
+  a = {x},
   substantiallylongfieldname = {z},
 }

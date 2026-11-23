@@ -1,10 +1,10 @@
 @article{alpha,
-  author              = {Amy},
-  title               = {A title},
+  author = {Amy},
+  title = {A title},
 }
 
 @article{zeta,
   % important author
-  author              = {Zed},
-  title               = {Z title},
+  author = {Zed},
+  title = {Z title},
 }

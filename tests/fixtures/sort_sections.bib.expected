@@ -1,19 +1,19 @@
 % Section A
 @article{alpha,
-  title               = {A},
+  title = {A},
 }
 
 @article{zeta,
-  title               = {Z},
+  title = {Z},
 }
 
 % Section B
 @article{beta,
-  title               = {B},
+  title = {B},
 }
 
 @article{gamma,
-  title               = {G},
+  title = {G},
 }
 
 % Section C

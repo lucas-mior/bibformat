@@ -1,5 +1,5 @@
 @string{
-  longname            =
+  longname =
     {A long bibliography macro expansion containing a paragraph of descriptive
      prose concerning heat transfer, combustion, circulating water and steam
      production in industrial boilers},

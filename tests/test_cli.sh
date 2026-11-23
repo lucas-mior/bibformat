@@ -10,7 +10,7 @@ printf '%% comment\n@article{x,\n  title = {A %% value},\n}\n\000' \
 cat > "$tmpdir/expected.bib" <<'EOF'
 % comment
 @article{x,
-  title               = {A \% value},
+  title = {A \% value},
 }
 EOF
 printf '\000' >> "$tmpdir/expected.bib"
@@ -166,12 +166,12 @@ cat > "$tmpdir/fields.bib" <<'EOF'
 EOF
 cat > "$tmpdir/fields.expected" <<'EOF'
 @article{x,
-  year                = {2024},
-  title               = {T},
-  author              = {A},
-  annotation          = {N},
-  zeta                = {Z},
-  alpha               = {Q},
+  year = {2024},
+  title = {T},
+  author = {A},
+  annotation = {N},
+  zeta = {Z},
+  alpha = {Q},
 }
 EOF
 "$program" --field-order 'year,title,author,annotation' \
@@ -180,12 +180,12 @@ cmp "$tmpdir/fields.expected" "$tmpdir/fields.out"
 
 cat > "$tmpdir/fields.original-order" <<'EOF'
 @article{x,
-  year                = {2024},
-  annotation          = {N},
-  author              = {A},
-  title               = {T},
-  zeta                = {Z},
-  alpha               = {Q},
+  year = {2024},
+  annotation = {N},
+  author = {A},
+  title = {T},
+  zeta = {Z},
+  alpha = {Q},
 }
 EOF
 "$program" --field-order none "$tmpdir/fields.bib" \

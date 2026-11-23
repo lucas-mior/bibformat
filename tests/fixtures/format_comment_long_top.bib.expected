@@ -2,5 +2,5 @@
 % date.
 
 @misc{longtop,
-  title               = {Comment wrapping},
+  title = {Comment wrapping},
 }

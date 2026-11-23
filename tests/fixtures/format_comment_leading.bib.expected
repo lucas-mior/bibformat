@@ -1,6 +1,6 @@
 @article{leading,
   % This is a very long field comment attached to the following author field,
   % and it should be wrapped while staying attached when fields are sorted.
-  author              = {Name},
-  year                = {2025},
+  author = {Name},
+  year = {2025},
 }

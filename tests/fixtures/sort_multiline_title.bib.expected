@@ -1,9 +1,9 @@
 @article{alpha,
-  title               = {Alpha boiler},
+  title = {Alpha boiler},
 }
 
 @article{zeta,
-  title               =
+  title =
     {Zebra boiler performance with a very long secondary cycle that requires
      reflowing into multiple lines when printed by the formatter},
 }

@@ -1,9 +1,9 @@
 @article{zeta,
-  title               = {End},
-  month               = dec,
+  title = {End},
+  month = dec,
 }
 
 @article{alpha,
-  title               = {Start},
-  month               = jan,
+  title = {Start},
+  month = jan,
 }

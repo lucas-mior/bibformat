@@ -4,5 +4,5 @@
 % and supplementary information that should be wrapped while preserving spacing.
 
 @article{z,
-  title               = {A},
+  title = {A},
 }

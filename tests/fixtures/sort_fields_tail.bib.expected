@@ -1,6 +1,6 @@
 @misc{tail,
-  title               = {T},
-  year                = {2022},
-  zeta                = {Z},
+  title = {T},
+  year = {2022},
+  zeta = {Z},
   % footer comment stays at the end
 }

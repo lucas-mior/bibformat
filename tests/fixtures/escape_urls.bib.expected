@@ -1,6 +1,6 @@
 @misc{urls,
-  title               = {The paper was selected with 75\% confidence},
-  doi                 = {10.1000/abc%2Fdef},
-  url                 = {https://example.org/path%20name},
-  file                = {/home/paper%20copy.pdf},
+  title = {The paper was selected with 75\% confidence},
+  doi = {10.1000/abc%2Fdef},
+  url = {https://example.org/path%20name},
+  file = {/home/paper%20copy.pdf},
 }

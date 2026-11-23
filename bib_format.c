@@ -16,8 +16,6 @@
 #include "bib_sort.c"
 #include "bib_comment.c"
 
-#define BIB_FIELD_EQUALS_COLUMN 22
-
 static void
 bib_write_span(String *output, BibDocument *document, BibSpan span) {
     str_append(output, document->source + span.start, span.end - span.start);
@@ -91,7 +89,6 @@ bib_write_field(String *output, BibDocument *document, BibField *field,
     bool fits;
     bool single_line;
     int32 name_len = field->name.end - field->name.start;
-    int32 spaces = BIB_FIELD_EQUALS_COLUMN - 2 - name_len;
     bool escape_percent = !bib_escape_is_url(document, field->name);
     bool has_comment = bib_gap_has_comment(document, field->name.end,
                                            field->value.range.start);
@@ -110,10 +107,15 @@ bib_write_field(String *output, BibDocument *document, BibField *field,
         int32 pos = gap.end;
 
         str_append(output, "  ", 2);
-        bib_write_span(output, document,
-                       (BibSpan){field->range.start, gap.start});
-        if (!bib_write_comment_gap(output, document, gap, diagnostic)) {
-            return false;
+        if (bib_gap_has_comment(document, gap.start, gap.end)) {
+            bib_write_span(output, document,
+                           (BibSpan){field->range.start, gap.start});
+            if (!bib_write_comment_gap(output, document, gap, diagnostic)) {
+                return false;
+            }
+        } else {
+            bib_write_lower_span(output, document, field->name);
+            str_append(output, " = ", 3);
         }
         for (int32 i = 1; i < ARRAY_LEN(field->value.parts); i += 1) {
             BibValuePart *previous = &field->value.parts[i - 1];
@@ -130,15 +132,10 @@ bib_write_field(String *output, BibDocument *document, BibField *field,
         str_append_byte(output, ',');
         return true;
     }
-    if (spaces < 1) {
-        spaces = 1;
-    }
     str_append(output, "  ", 2);
     bib_write_lower_span(output, document, field->name);
-    for (int32 i = 0; i < spaces; i += 1) {
-        str_append_byte(output, ' ');
-    }
-    value_column = 2 + name_len + spaces + 2;
+    str_append_byte(output, ' ');
+    value_column = 2 + name_len + 3;
     fits = bib_wrap_value(&preview, document, &field->value,
                           value_column, 1, escape_percent, false,
                           &preview_diagnostic);
@@ -436,7 +433,7 @@ bib_format_document(BibDocument *document, BibScan *scan, BibAst *ast,
 int
 main(void) {
     char input[] = "@ARTICLE{x, TITLE = \"Example\"}";
-    char expected[] = "@article{x,\n  title               = {Example},\n}";
+    char expected[] = "@article{x,\n  title = {Example},\n}";
     BibDocument document = {input, SIZEOF(input) - 1};
     BibScan scan = {0};
     BibAst ast = {0};

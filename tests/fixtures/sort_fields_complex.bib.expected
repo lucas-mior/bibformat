@@ -1,11 +1,11 @@
 @string{
-  acronym             = {sCO2},
+  acronym = {sCO2},
 }
 
 @inproceedings{complex,
-  author              = {M. Smith},
-  title               = {Biomass and {sCO2}},
-  year                = {2025},
-  month               = jan # {uary},
-  note                = {An {Important} group with 60\% efficiency},
+  author = {M. Smith},
+  title = {Biomass and {sCO2}},
+  year = {2025},
+  month = jan # {uary},
+  note = {An {Important} group with 60\% efficiency},
 }

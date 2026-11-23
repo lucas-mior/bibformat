@@ -1,9 +1,9 @@
 @article{a_parent,
-  title               = {Parent},
+  title = {Parent},
 }
 
 % boundary
 @article{z_child,
-  title               = {Child},
-  crossref            = {a_parent},
+  title = {Child},
+  crossref = {a_parent},
 }

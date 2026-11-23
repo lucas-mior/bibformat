@@ -1,11 +1,11 @@
 @article{alpha,
-  title               = {A},
+  title = {A},
 }
 
 @article{beta,
-  title               = {B},
+  title = {B},
 }
 
 @article{zeta,
-  title               = {Z},
+  title = {Z},
 }

@@ -1,10 +1,10 @@
 % Heading A
 
 @misc{z,
-  title               = {Z},
+  title = {Z},
 }
 
 % Heading B
 @misc{a,
-  title               = {A},
+  title = {A},
 }

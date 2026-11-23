@@ -1,0 +1,5 @@
+@article{internal,
+  title = {Part one} % comment inside concat
+      # {Part two},
+  year = {2025},
+}

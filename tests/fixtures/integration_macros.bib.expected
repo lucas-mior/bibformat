@@ -1,17 +1,17 @@
 % Macro definition must not move
 @string{
-  series              = {International Journal of Energy},
+  series = {International Journal of Energy},
 }
 
 @article{a,
-  title               = {Control of a biomass boiler at 80\% load},
-  journal             = series,
-  year                = {2022},
+  title = {Control of a biomass boiler at 80\% load},
+  journal = series,
+  year = {2022},
 }
 
 @article{z,
-  journal             = series,
-  year                = {2024},
-  month               = jan,
-  note                = {Part one} # { part two},
+  journal = series,
+  year = {2024},
+  month = jan,
+  note = {Part one} # { part two},
 }
