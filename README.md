@@ -21,6 +21,7 @@ bibformat --field-order none input.bib
 bibformat --sort-by input.bib         # sort entries by citation key
 bibformat --sort-by year,author,key input.bib
 bibformat --sort-by none input.bib
+bibformat -s -f input.bib             # both standard orders
 bibformat --check input.bib            # do not write, check formatting status
 bibformat --help
 ```
@@ -99,7 +100,7 @@ percent escaping.
 
 ### Field ordering
 
-Fields retain their original order unless `--field-order` is specified.
+Fields retain their original order unless `--field-order` (`-f`) is specified.
 The bare `--field-order` option enables sorting within ordinary entries
 using the following case-insensitive priorities:
 
@@ -136,7 +137,7 @@ contain arbitrary BibTeX text, including non-prose material.
 
 ### Entry ordering
 
-Entries retain their original order unless `--sort-by` is specified.
+Entries retain their original order unless `--sort-by` (`-s`) is specified.
 The bare `--sort-by` option sorts case-insensitively by citation key. Use
 `--sort-by 'year,author,title'` to sort by multiple fields; the citation key
 always serves as the final tie-breaker. Missing fields sort after present
@@ -160,7 +161,9 @@ runs are not reordered across fixed boundaries. With sorting disabled, no
 crossref-based reordering or cycle check is performed.
 
 The two sorting options are independent and can be combined. For example,
-`bibformat --sort-by --field-order input.bib` enables both standard orders.
+`bibformat --sort-by --field-order input.bib` enables both standard orders,
+as does `bibformat -s -f input.bib`. The short options accept the same optional
+lists as their long forms.
 Each option may appear before or after the input filename. A `.bib` filename
 is treated as the input rather than an optional list if no input has yet been
 specified. To disambiguate unusual filenames, put the input first or separate

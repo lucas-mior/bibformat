@@ -18,9 +18,9 @@ bib_print_usage(void) {
     fmt_printf("\nOptions:\n"
                "  -i                 Change INPUT.bib in place.\n"
                "  -o, --output FILE  Write to FILE or stdout by default.\n"
-               "      --field-order [LIST]  Sort fields by priority.\n");
+               "  -f, --field-order [LIST]  Sort fields by priority.\n");
     fmt_printf("                         Without LIST: standard priorities.\n"
-               "      --sort-by [LIST]   Sort entries by key or field names.\n"
+               "  -s, --sort-by [LIST]   Sort entries by key or field names.\n"
                "                         Without LIST: citation key.\n");
     fmt_printf("      --check         Report if INPUT.bib needs formatting.\n"
                "  -h, --help         Show this help.\n"
@@ -107,7 +107,8 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             }
             continue;
         }
-        if (!options_ended && STREQUAL(arg, arg_len, "--field-order")) {
+        if (!options_ended && (STREQUAL(arg, arg_len, "-f")
+                               || STREQUAL(arg, arg_len, "--field-order"))) {
             if (options->field_order != NULL) {
                 error("Option %s may only be specified once.\n", arg);
                 return false;
@@ -122,7 +123,8 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             }
             continue;
         }
-        if (!options_ended && STREQUAL(arg, arg_len, "--sort-by")) {
+        if (!options_ended && (STREQUAL(arg, arg_len, "-s")
+                               || STREQUAL(arg, arg_len, "--sort-by"))) {
             if (options->entry_order != NULL) {
                 error("Option %s may only be specified once.\n", arg);
                 return false;

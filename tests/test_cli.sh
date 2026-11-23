@@ -48,6 +48,8 @@ cmp "$tmpdir/empty.bib" "$tmpdir/empty-output.bib"
 
 "$program" --help > "$tmpdir/help.txt"
 grep -q 'Usage: bibformat' "$tmpdir/help.txt"
+grep -q -- '-s, --sort-by' "$tmpdir/help.txt"
+grep -q -- '-f, --field-order' "$tmpdir/help.txt"
 
 if "$program" > /dev/null 2>&1; then
     echo 'Missing input was accepted' >&2
@@ -347,6 +349,31 @@ cmp "$tmpdir/order.both" "$tmpdir/order.separator"
 "$program" --sort-by --field-order --check "$tmpdir/order.both"
 "$program" --sort-by -o "$tmpdir/order.output" "$tmpdir/order.bib"
 cmp "$tmpdir/order.entries" "$tmpdir/order.output"
+"$program" -s "$tmpdir/order.bib" > "$tmpdir/order.short.entries"
+cmp "$tmpdir/order.entries" "$tmpdir/order.short.entries"
+"$program" -f "$tmpdir/order.bib" > "$tmpdir/order.short.fields"
+cmp "$tmpdir/order.fields" "$tmpdir/order.short.fields"
+"$program" -s -f "$tmpdir/order.bib" > "$tmpdir/order.short.both"
+cmp "$tmpdir/order.both" "$tmpdir/order.short.both"
+"$program" --sort-by year -f title "$tmpdir/order.bib" \
+    > "$tmpdir/order.short.mixed"
+"$program" -s year --field-order title "$tmpdir/order.bib" \
+    > "$tmpdir/order.long.mixed"
+"$program" --sort-by year --field-order title "$tmpdir/order.bib" \
+    > "$tmpdir/order.custom"
+cmp "$tmpdir/order.custom" "$tmpdir/order.short.mixed"
+cmp "$tmpdir/order.custom" "$tmpdir/order.long.mixed"
+"$program" "$tmpdir/order.bib" -s none -f none > "$tmpdir/order.short.none"
+cmp "$tmpdir/order.default" "$tmpdir/order.short.none"
+"$program" -s -f --check "$tmpdir/order.both"
+if "$program" -s --sort-by "$tmpdir/order.bib" >/dev/null 2>&1; then
+    echo 'Repeated -s and --sort-by accepted' >&2
+    exit 1
+fi
+if "$program" --field-order -f "$tmpdir/order.bib" >/dev/null 2>&1; then
+    echo 'Repeated --field-order and -f accepted' >&2
+    exit 1
+fi
 if "$program" --sort-by --sort-by "$tmpdir/order.bib" >/dev/null 2>&1; then
     echo 'Repeated --sort-by accepted' >&2
     exit 1
