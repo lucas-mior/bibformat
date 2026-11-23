@@ -231,8 +231,10 @@ replacement, unchanged-file no-op behavior, link safety, and failed writes.
 
 Top-level `%` comment blocks retain their position. Existing leading blank
 lines, blank lines separating comment groups, and blank lines between a
-comment and the next entry are preserved exactly. Wrapping a long comment
-changes only the comment's physical lines, not its surrounding separators.
+comment and the next entry are preserved up to one blank line. Final output
+normalization removes trailing spaces and tabs from every line (including
+the last line), and collapses runs of three or more line endings to two,
+including whitespace-only lines. LF and CRLF line endings are supported.
 The golden fixtures named `format_header_*.bib` cover these boundaries.
 
 The `format_long_url_ben2026.bib` fixture contains the original EPE BEN2026
