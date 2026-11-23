@@ -138,26 +138,9 @@ bib_comment_write(String *output, BibDocument *document, BibSpan span,
                 column = gap_column;
             }
         }
-        while (word_start < word_end) {
-            uint32 rune = 0;
-            int32 bytes = utf8_decode(source + word_start,
-                                      word_end - word_start, &rune);
-            int32 width;
-
-            if (bytes <= 0) {
-                bytes = 1;
-                width = 1;
-            } else {
-                width = utf8_char_width(rune);
-            }
-            if (column + width > BIB_COMMENT_WIDTH) {
-                bib_comment_line(output, continuation_indent, false, crlf);
-                column = continuation_indent + 1;
-            }
-            str_append(output, source + word_start, bytes);
-            column += width;
-            word_start += bytes;
-        }
+        str_append(output, source + word_start, word_end - word_start);
+        column = bib_comment_columns(source + word_start,
+                                     word_end - word_start, column);
     }
     str_append(output, source + end, span.end - end);
     return true;

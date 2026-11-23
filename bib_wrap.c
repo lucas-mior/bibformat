@@ -177,10 +177,6 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         int32 length = content.end - content.start;
         int32 part_width = utf8_width(document->source + content.start, length);
 
-        if (*column + part_width + suffix > BIB_WRAP_WIDTH) {
-            return bib_wrap_fail(diagnostic, content.start,
-                                 "Unbreakable BibTeX value exceeds 80 columns");
-        }
         str_append(output, document->source + content.start, length);
         *column += part_width;
         return true;
@@ -270,7 +266,8 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         }
     }
     if (!force_multiline && can_inline && !has_paragraph
-            && *column + width + suffix <= BIB_WRAP_WIDTH) {
+            && (*column + width + suffix <= BIB_WRAP_WIDTH
+                || ARRAY_LEN(words) == 1)) {
         for (int32 j = 0; j <= layers; j += 1) {
             str_append_byte(output, '{');
         }
@@ -327,13 +324,6 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             return bib_wrap_fail(diagnostic, offset,
                                  "Cannot wrap a multiline protected TeX group");
         }
-        if (word_width + indent + reserve > BIB_WRAP_WIDTH) {
-            int32 offset = words[i].range.start;
-
-            ARRAY_FREE(words);
-            return bib_wrap_fail(diagnostic, offset,
-                                 "Unbreakable TeX token exceeds 80 columns");
-        }
         if (words[i].paragraph_before && i > 0) {
             str_append(output, "\n\n", 2);
             for (int32 j = 0; j < indent; j += 1) {
@@ -341,7 +331,8 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             }
             current = indent;
             spaces = 0;
-        } else if (current + spaces + word_width + reserve > BIB_WRAP_WIDTH) {
+        } else if (i > 0 && current + spaces + word_width + reserve
+                   > BIB_WRAP_WIDTH) {
             str_append_byte(output, '\n');
             for (int32 j = 0; j < indent; j += 1) {
                 str_append_byte(output, ' ');
@@ -389,7 +380,8 @@ bib_wrap_value(String *output, BibDocument *document, BibValue *value,
                                          &ignored);
 
             bool same_line = fits && lookahead.len > 0
-                             && lookahead.data[0] != '\n';
+                             && lookahead.data[0] != '\n'
+                             && peek_column + next_suffix <= BIB_WRAP_WIDTH;
 
             str_free(&lookahead);
             if (same_line && column + 3 <= BIB_WRAP_WIDTH) {

@@ -60,14 +60,16 @@ Ordinary braced text can wrap at whitespace without losing its braces.
 Whole-field capitalization protection, such as `title = {{Long Title ...}}`,
 is kept as `{{` and `}}` around the wrapped contents. LaTeX control sequences
 and their attached arguments, as well as inline math spans, remain atomic.
-If a protected TeX token, bare value, or citation-key header cannot fit, the
-formatter reports a source-position diagnostic and produces no output.
-Multiline protected TeX commands that cannot safely be reflowed are rejected.
+Indivisible tokens (URLs, bare values, long TeX commands, citation keys,
+and words without safe breakpoints) may exceed 80 columns. They are never
+split or rejected solely because of their width. The formatter still wraps
+ordinary prose and `#` concatenations at available breakpoints. Multiline
+protected TeX commands that cannot safely be reflowed are rejected.
 
 Unescaped `%` signs inside braced and quoted field literals are escaped.
 Existing `\%` stays unchanged; an even number of consecutive backslashes
 before `%` means the percent is still unescaped. The added backslash counts
-toward the 80-column limit, and unsafe over-width output is rejected.
+toward the 80-column limit. Unbreakable tokens are exempt from that limit.
 
 URL-oriented fields (`url`, `doi`, and `file`) are left untouched to preserve
 percent-encoded data. Inside other fields, the formatter preserves URL
@@ -103,10 +105,10 @@ signs. Their `%` comments are still wrapped to the column limit. Top-level
 comments and special entries stay at their original positions.
 
 Long `%` comments, including top-level, field-associated, and inline comments,
-are wrapped to at most 80 UTF-8 display columns. Each continuation line starts
-with a new `%` marker. Whitespace at wrap points may be normalized, but the
-comment's non-whitespace text is preserved. Extremely long comment tokens can
-split between UTF-8 characters without truncation. Inline continuations use
+are wrapped to 80 UTF-8 display columns wherever whitespace permits. Each
+continuation line starts with a new `%` marker. Whitespace at wrap points may
+be normalized, but indivisible tokens such as complete URLs are never split,
+even if the resulting comment line exceeds 80 columns. Inline continuations use
 three-space indentation to keep them attached to their field on subsequent
 formatting passes; ordinary field comments use two spaces. Top-level `%`
 comments still separate independently sorted sections even after wrapping.
@@ -179,9 +181,11 @@ Every `.bib` fixture has a matching `.bib.expected` file. `scan_*` and
 `parse_*` fixtures verify lossless source reconstruction and AST invariants.
 `format_*`, `wrap_*`, `escape_*`, `sort_*`, and `integration_*` fixtures
 compare formatted bytes **exactly** with `.expected` and verify idempotence. These fixtures also
-check the 80-column limit. A fixture may specify a custom field order in an
-optional `.bib.order` file (field priorities) and `.bib.sort` file (entry
-sort priorities), each containing a comma-separated list or `none`.
+check the 80-column limit. Fixtures with intentionally overlong indivisible
+tokens use an optional `.bib.allow-overwidth` marker. A fixture may specify a
+custom field order in an optional `.bib.order` file (field priorities) and
+`.bib.sort` file (entry sort priorities), each containing a comma-separated
+list or `none`.
 Invalid parser fixtures use `.bib.stderr.expected`, and unsupported wrapping
 cases use `.bib.format.stderr.expected`. The runner discovers fixtures
 automatically and does not rewrite golden outputs.
@@ -197,3 +201,8 @@ lines, blank lines separating comment groups, and blank lines between a
 comment and the next entry are preserved exactly. Wrapping a long comment
 changes only the comment's physical lines, not its surrounding separators.
 The golden fixtures named `format_header_*.bib` cover these boundaries.
+
+The `format_long_url_ben2026.bib` fixture contains the original EPE BEN2026
+entry and its exact expected formatting. Its `.order` file contains `none`,
+so the example retains the supplied field order; the normal default field
+sorting remains unchanged. The long URL is kept on the `url = {...},` line.

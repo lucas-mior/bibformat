@@ -1,0 +1,6 @@
+@string{
+  this_is_a_very_long_bibtex_macro_identifier_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = {value},
+}
+@misc{macro,
+  note = this_is_a_very_long_bibtex_macro_identifier_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,
+}

@@ -124,7 +124,8 @@ bib_check_ast(BibDocument *document, BibScan *scan, BibAst *ast) {
 static bool
 bib_check_formatted_bytes(BibDocument *document, BibScan *scan,
                           BibAst *ast, char *expected, int32 expected_len,
-                          char *order_spec, char *sort_spec) {
+                          char *order_spec, char *sort_spec,
+                          bool allow_overwidth) {
     String actual = {0};
     String repeated = {0};
     BibFormatError diagnostic = {0};
@@ -174,7 +175,8 @@ bib_check_formatted_bytes(BibDocument *document, BibScan *scan,
             }
             if (line_end > line_start
                     && bib_comment_columns(actual.data + line_start,
-                                           line_end - line_start, 0) > 80) {
+                                           line_end - line_start, 0) > 80
+                    && !allow_overwidth) {
                 error2("Formatted output exceeds 80 columns on line %d\n",
                        line_number);
                 matches = false;
@@ -256,6 +258,7 @@ bib_test_fixture(char *name) {
     int32 format_diagnostic_len = -1;
     int32 format_diagnostic_alloc = 0;
     bool success;
+    bool allow_overwidth;
 
     if (SNPRINTF(input_path, "tests/fixtures/%s", name) >= SIZEOF(input_path)) {
         error2("Fixture path too long: %s\n", name);
@@ -357,6 +360,18 @@ bib_test_fixture(char *name) {
             sort_spec[--sort_len] = '\0';
         }
     }
+    if (SNPRINTF(expected_path, "tests/fixtures/%s.allow-overwidth", name)
+            >= SIZEOF(expected_path)) {
+        error2("Width exception path too long: %s\n", name);
+        success = false;
+        goto done;
+    }
+    allow_overwidth = util_file_exists(expected_path);
+    if (allow_overwidth && format_diagnostic) {
+        free2(format_diagnostic, format_diagnostic_alloc);
+        format_diagnostic = NULL;
+        format_diagnostic_len = -1;
+    }
     success = bib_scan_document(&document, &scan);
     if (!success) {
         error2("Scanner rejected %s at byte %d: %s\n",
@@ -392,7 +407,8 @@ bib_test_fixture(char *name) {
                                            "integration_"))) {
                 success = bib_check_formatted_bytes(&document, &scan, &ast,
                                                     expected, expected_len,
-                                                    order_spec, sort_spec);
+                                                    order_spec, sort_spec,
+                                                    allow_overwidth);
             } else if (success) {
                 success = bib_check_scanned_bytes(&document, &scan,
                                                   expected, expected_len);

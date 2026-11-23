@@ -140,7 +140,7 @@ done
 
 for input in tests/fixtures/wrap_*.bib tests/fixtures/escape_*.bib; do
     diagnostic="$input.format.stderr.expected"
-    if [ ! -f "$diagnostic" ]; then
+    if [ ! -f "$diagnostic" ] || [ -f "$input.allow-overwidth" ]; then
         continue
     fi
     name=$(basename "$input")
@@ -384,4 +384,17 @@ for input in tests/fixtures/format_comment_*.bib; do
     cmp "$input.expected" "$tmpdir/comment.out"
     "$program" --check "$tmpdir/comment.out"
 done
+# An indivisible URL may exceed 80 columns and must remain unbroken.
+"$program" --field-order none \
+    tests/fixtures/format_long_url_ben2026.bib \
+    > "$tmpdir/long-url.out"
+cmp tests/fixtures/format_long_url_ben2026.bib.expected \
+    "$tmpdir/long-url.out"
+"$program" --field-order none --check "$tmpdir/long-url.out"
+"$program" tests/fixtures/format_comment_url.bib \
+    > "$tmpdir/comment-url.out"
+cmp tests/fixtures/format_comment_url.bib.expected \
+    "$tmpdir/comment-url.out"
+"$program" --check "$tmpdir/comment-url.out"
+
 printf 'CLI tests passed.\n'

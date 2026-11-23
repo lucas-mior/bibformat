@@ -190,13 +190,6 @@ bib_write_regular(String *output, BibDocument *document,
         bib_write_span(output, document, section->range);
         return true;
     }
-    if (2 + section->type.end - section->type.start
-            + utf8_width(document->source + entry->key.start,
-                         entry->key.end - entry->key.start)
-            + 1 > BIB_WRAP_WIDTH) {
-        return bib_wrap_fail(diagnostic, entry->key.start,
-                             "Unbreakable entry header exceeds 80 columns");
-    }
     str_append_byte(output, '@');
     bib_write_lower_span(output, document, section->type);
     str_append_byte(output, '{');
