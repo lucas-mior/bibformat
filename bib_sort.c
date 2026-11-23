@@ -37,21 +37,13 @@ static char bib_default_field_order[] =
     "author,year,title,doi,editor,journal,booktitle,volume,number,pages,"
     "publisher,address,month,url,annotation,abstract,note";
 
-static char
-bib_sort_lower(char ch) {
-    if (ch >= 'A' && ch <= 'Z') {
-        return ch + 'a' - 'A';
-    }
-    return ch;
-}
-
 static bool
 bib_sort_name_equal(char *left, int32 left_len, char *right, int32 right_len) {
     if (left_len != right_len) {
         return false;
     }
     for (int32 i = 0; i < left_len; i += 1) {
-        if (bib_sort_lower(left[i]) != bib_sort_lower(right[i])) {
+        if (ascii_to_lower(left[i]) != ascii_to_lower(right[i])) {
             return false;
         }
     }
@@ -328,7 +320,7 @@ bib_sort_next_character(BibDocument *document, BibSpan span, int32 *pos) {
         }
         return *pos >= span.end ? -1 : ' ';
     }
-    return (uint8)bib_sort_lower(source[(*pos)++]);
+    return (uint8)ascii_to_lower(source[(*pos)++]);
 }
 
 static int32
