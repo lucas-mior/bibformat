@@ -22,9 +22,7 @@ bib_escape_name(char *source, int32 start, int32 end, char *name) {
     for (int32 i = 0; i < length; i += 1) {
         char ch = source[start + i];
 
-        if (ch >= 'A' && ch <= 'Z') {
-            ch += 'a' - 'A';
-        }
+        ch = ascii_to_lower(ch);
         if (ch != name[i]) {
             return false;
         }
@@ -54,9 +52,7 @@ bib_escape_command(char *source, int32 start, int32 end, char *name) {
             return false;
         }
     }
-    return after == end || source[after] < 'A'
-           || (source[after] > 'Z' && source[after] < 'a')
-           || source[after] > 'z';
+    return after == end || !is_alpha(source[after]);
 }
 
 static int32
@@ -91,7 +87,7 @@ bib_escape_command_arg(char *source, int32 start, int32 end,
     if (pos < end && source[pos] == '*') {
         pos += 1;
     }
-    while (pos < end && (source[pos] == ' ' || source[pos] == '\t')) {
+    while (pos < end && is_blank(source[pos])) {
         pos += 1;
     }
     if (optional && pos < end && source[pos] == '[') {
@@ -100,7 +96,7 @@ bib_escape_command_arg(char *source, int32 start, int32 end,
             return -1;
         }
         pos = after;
-        while (pos < end && (source[pos] == ' ' || source[pos] == '\t')) {
+        while (pos < end && is_blank(source[pos])) {
             pos += 1;
         }
     }

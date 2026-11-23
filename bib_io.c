@@ -34,7 +34,7 @@ bib_atomic_write(char *path, String *output, BibDocument *original,
     bool exists = false;
     bool success = false;
     int32 path_len = strlen32(path);
-    int32 suffix_len = strlen32(BIB_TEMP_SUFFIX);
+    String temp_path = {0};
     char *temp;
     mode_t permissions;
     int fd = -1;
@@ -53,9 +53,9 @@ bib_atomic_write(char *path, String *output, BibDocument *original,
     if (in_place && (!exists || !bib_file_is_unchanged(path, original))) {
         return false;
     }
-    temp = malloc2(path_len + suffix_len + 1);
-    memcpy64(temp, path, path_len);
-    memcpy64(temp + path_len, BIB_TEMP_SUFFIX, suffix_len + 1);
+    STR_APPEND(&temp_path, path, path_len);
+    STR_APPEND(&temp_path, BIB_TEMP_SUFFIX);
+    temp = temp_path.data;
     fd = mkstemp(temp);
     if (fd < 0) {
         error2("Cannot create temporary output for %s: %s\n",
@@ -159,7 +159,7 @@ cleanup:
     if (!success) {
         unlink(temp);
     }
-    free2(temp, path_len + suffix_len + 1);
+    str_free(&temp_path);
     return success;
 }
 #else

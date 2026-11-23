@@ -75,8 +75,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec) {
         while (pos < len) {
             char ch = spec[pos];
 
-            if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
-                  || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-'
+            if (!(is_alnum(ch) || ch == '_' || ch == '-'
                   || ch == ':' || ch == '.' || ch == '+')) {
                 break;
             }
@@ -258,7 +257,7 @@ bib_entry_sort_value(BibDocument *document, BibEntry *entry,
                      BibFieldPriority *priority) {
     BibSpan range = {-1, -1};
 
-    if (bib_sort_name_equal(priority->name, priority->length, "key", 3)) {
+    if (bib_sort_name_equal(priority->name, priority->length, SL("key"))) {
         return entry->key;
     }
     for (int32 i = 0; i < ARRAY_LEN(entry->fields); i += 1) {
@@ -365,7 +364,7 @@ bib_entry_crossref_is(BibDocument *document, BibEntry *child,
         int32 len = field->name.end - field->name.start;
 
         if (!bib_sort_name_equal(document->source + field->name.start,
-                                 len, "crossref", 8)
+                                 len, SL("crossref"))
                 || ARRAY_LEN(field->value.parts) != 1) {
             continue;
         }

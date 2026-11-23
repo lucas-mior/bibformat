@@ -13,11 +13,6 @@
 #include "bibformat.h"
 
 static bool
-bib_is_letter(char ch) {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
-}
-
-static bool
 bib_type_matches(char *source, BibSpan type, char *name) {
     int32 len = strlen32(name);
 
@@ -26,9 +21,7 @@ bib_type_matches(char *source, BibSpan type, char *name) {
     }
     for (int32 i = 0; i < len; i += 1) {
         char ch = source[type.start + i];
-        if (ch >= 'A' && ch <= 'Z') {
-            ch += 'a' - 'A';
-        }
+        ch = ascii_to_lower(ch);
         if (ch != name[i]) {
             return false;
         }
@@ -57,14 +50,13 @@ bib_scan_header(BibDocument *document, int32 start,
     int32 len = document->source_len;
     int32 pos = start + 1;
 
-    if (pos >= len || !bib_is_letter(source[pos])) {
+    if (pos >= len || !is_alpha(source[pos])) {
         return false;
     }
     section->type.start = pos;
     while (pos < len) {
         char ch = source[pos];
-        if (!bib_is_letter(ch) && !(ch >= '0' && ch <= '9')
-                && ch != '_' && ch != '-') {
+        if (!is_alnum(ch) && ch != '_' && ch != '-') {
             break;
         }
         pos += 1;
@@ -113,8 +105,7 @@ bib_scan_header_error_offset(BibDocument *document, int32 start) {
     while (pos < document->source_len) {
         char ch = source[pos];
 
-        if (!bib_is_letter(ch) && !(ch >= '0' && ch <= '9')
-                && ch != '_' && ch != '-') {
+        if (!is_alnum(ch) && ch != '_' && ch != '-') {
             break;
         }
         pos += 1;
@@ -304,10 +295,10 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
             }
             if (bib_scan_line_start(source, pos)
                     && pos + 1 < len
-                    && (bib_is_letter(source[pos + 1])
+                    && (is_alpha(source[pos + 1])
                         || source[pos + 1] == '{'
                         || source[pos + 1] == '(')) {
-                if (bib_is_letter(source[pos + 1])) {
+                if (is_alpha(source[pos + 1])) {
                     scan->message =
                         "Expected '{' or '(' after BibTeX entry type";
                     scan->error_offset =

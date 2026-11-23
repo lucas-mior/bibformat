@@ -50,11 +50,6 @@ bib_wrap_after_group(char *source, int32 pos, int32 end, char opener,
     return -1;
 }
 
-static bool
-bib_wrap_letter(char ch) {
-    return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
-}
-
 static int32
 bib_wrap_next_atom(char *source, int32 pos, int32 end) {
     char ch = source[pos];
@@ -90,10 +85,10 @@ bib_wrap_next_atom(char *source, int32 pos, int32 end) {
             }
             return end;
         }
-        if (bib_wrap_letter(source[pos + 1])) {
+        if (is_alpha(source[pos + 1])) {
             int32 next = pos + 2;
 
-            while (next < end && bib_wrap_letter(source[next])) {
+            while (next < end && is_alpha(source[next])) {
                 next += 1;
             }
             if (next < end && source[next] == '*') {
@@ -150,7 +145,7 @@ bib_wrap_write_word(String *output, BibDocument *document, BibWord *word) {
 
 static void
 bib_wrap_indent(String *output) {
-    str_append(output, "  ", BIB_WRAP_INDENT);
+    STR_APPEND(output, "  ");
     return;
 }
 
@@ -325,7 +320,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
                                  "Cannot wrap a multiline protected TeX group");
         }
         if (words[i].paragraph_before && i > 0) {
-            str_append(output, "\n\n", 2);
+            STR_APPEND(output, "\n\n");
             for (int32 j = 0; j < indent; j += 1) {
                 str_append_byte(output, ' ');
             }
@@ -385,10 +380,10 @@ bib_wrap_value(String *output, BibDocument *document, BibValue *value,
 
             str_free(&lookahead);
             if (same_line && column + 3 <= BIB_WRAP_WIDTH) {
-                str_append(output, " # ", 3);
+                STR_APPEND(output, " # ");
                 column += 3;
             } else {
-                str_append(output, " #\n", 3);
+                STR_APPEND(output, " #\n");
                 bib_wrap_indent(output);
                 column = BIB_WRAP_INDENT;
             }

@@ -6,11 +6,6 @@
 
 #define BIB_COMMENT_WIDTH 80
 
-static bool
-bib_comment_space(char ch) {
-    return ch == ' ' || ch == '\t';
-}
-
 static int32
 bib_comment_columns(char *text, int32 length, int32 column) {
     int32 pos = 0;
@@ -38,7 +33,11 @@ bib_comment_columns(char *text, int32 length, int32 column) {
 
 static void
 bib_comment_line(String *output, int32 indent, bool space_after, bool crlf) {
-    str_append(output, crlf ? "\r\n" : "\n", crlf ? 2 : 1);
+    if (crlf) {
+        STR_APPEND(output, "\r\n");
+    } else {
+        str_append_byte(output, '\n');
+    }
     for (int32 i = 0; i < indent; i += 1) {
         str_append_byte(output, ' ');
     }
@@ -70,7 +69,7 @@ bib_comment_write(String *output, BibDocument *document, BibSpan span,
                                      output->len - line_start, 0);
     }
     for (int32 i = line_start; i < output->len; i += 1) {
-        if (!bib_comment_space(output->data[i])
+        if (!is_blank(output->data[i])
                 && output->data[i] != '\r') {
             only_indent = false;
             break;
@@ -109,11 +108,11 @@ bib_comment_write(String *output, BibDocument *document, BibSpan span,
         int32 word_end;
         int32 target;
 
-        while (pos < end && bib_comment_space(source[pos])) {
+        while (pos < end && is_blank(source[pos])) {
             pos += 1;
         }
         word_start = pos;
-        while (pos < end && !bib_comment_space(source[pos])) {
+        while (pos < end && !is_blank(source[pos])) {
             pos += 1;
         }
         word_end = pos;

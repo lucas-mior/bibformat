@@ -33,8 +33,7 @@ bib_is_space(char ch) {
 
 static bool
 bib_is_identifier(char ch) {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
-           || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-'
+    return is_alnum(ch) || ch == '_' || ch == '-'
            || ch == ':' || ch == '.' || ch == '+';
 }
 
