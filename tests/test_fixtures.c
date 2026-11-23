@@ -137,14 +137,10 @@ bib_check_formatted_bytes(BibDocument *document, BibScan *scan,
     BibAst second_ast = {0};
     bool matches;
 
-    matches = bib_field_order_init(&order, order_spec, order_spec_len);
-    if (matches) {
-        if (sort_spec) {
-            matches = bib_field_order_init(&entry_order,
-                                           sort_spec, sort_spec_len);
-        } else {
-            matches = bib_field_order_init(&entry_order, SL("key"));
-        }
+    matches = !order_spec
+        || bib_field_order_init(&order, order_spec, order_spec_len);
+    if (matches && sort_spec) {
+        matches = bib_field_order_init(&entry_order, sort_spec, sort_spec_len);
     }
     if (matches) {
         matches = bib_format_document_ordered(document, scan, ast, &order,
@@ -226,13 +222,19 @@ done_format:
 
 static bool
 bib_check_format_failure(BibDocument *document, BibScan *scan,
-                         BibAst *ast, char *message) {
+                         BibAst *ast, char *message, char *sort_spec,
+                         int32 sort_spec_len) {
     BibFormatError diagnostic = {0};
     String output = {0};
+    BibFieldOrder order = {0};
+    BibFieldOrder entry_order = {0};
     bool success;
 
-    success = !bib_format_document(document, scan, ast, &output,
-                                   &diagnostic);
+    success = (!sort_spec
+               || bib_field_order_init(&entry_order, sort_spec, sort_spec_len))
+        && !bib_format_document_ordered(document, scan, ast, &order,
+                                        &entry_order, &output, &diagnostic);
+    bib_field_order_free(&entry_order);
     if (!success || !diagnostic.message
             || !strequal(diagnostic.message, message) || output.len > 0) {
         error2("Unexpected format diagnostic: %s\n",
@@ -403,7 +405,8 @@ bib_test_fixture(char *name) {
             success = bib_check_ast(&document, &scan, &ast);
             if (success && format_diagnostic) {
                 success = bib_check_format_failure(&document, &scan, &ast,
-                                                   format_diagnostic);
+                                                   format_diagnostic,
+                                                   sort_spec, sort_len);
             } else if (success
                        && (BEGINS_WITH(name, strlen32(name), "format_")
                             || BEGINS_WITH(name, strlen32(name), "wrap_")

@@ -18,15 +18,53 @@ bib_print_usage(void) {
     fmt_printf("\nOptions:\n"
                "  -i                 Change INPUT.bib in place.\n"
                "  -o, --output FILE  Write to FILE or stdout by default.\n"
-               "      --field-order LIST  Field priority, comma separated.\n");
-    fmt_printf("                          Use 'none' to preserve field order.\n"
-               "      --sort-by LIST     Entry keys: key, or field names.\n"
-               "                          Use none to preserve entry order.\n");
+               "      --field-order [LIST]  Sort fields by priority.\n");
+    fmt_printf("                         Without LIST: standard priorities.\n"
+               "      --sort-by [LIST]   Sort entries by key or field names.\n"
+               "                         Without LIST: citation key.\n");
     fmt_printf("      --check         Report if INPUT.bib needs formatting.\n"
                "  -h, --help         Show this help.\n"
                "\n"
+               "Input order is preserved unless sorting is requested.\n"
+               "Use comma-separated names or none for either LIST.\n"
                "Entries sort between comments and special entries.\n");
     return;
+}
+
+static bool
+bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
+    char *next;
+
+    if (index + 1 >= argc) {
+        return false;
+    }
+    next = argv[index + 1];
+    if (next[0] == '-') {
+        return false;
+    }
+    if (has_input) {
+        return true;
+    }
+    if (ends_with(next, strlen32(next), SL(".bib"))) {
+        return false;
+    }
+    for (int32 i = index + 2; i < argc; i += 1) {
+        char *arg = argv[i];
+        int32 length = strlen32(arg);
+
+        if (STREQUAL(arg, length, "--")) {
+            return i + 1 < argc;
+        }
+        if (STREQUAL(arg, length, "-o")
+                || STREQUAL(arg, length, "--output")) {
+            i += 1;
+            continue;
+        }
+        if (arg[0] != '-') {
+            return true;
+        }
+    }
+    return false;
 }
 
 static bool
@@ -70,23 +108,33 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             continue;
         }
         if (!options_ended && STREQUAL(arg, arg_len, "--field-order")) {
-            if (options->field_order != NULL || i + 1 >= argc) {
-                error("Option %s requires one priority list.\n", arg);
+            if (options->field_order != NULL) {
+                error("Option %s may only be specified once.\n", arg);
                 return false;
             }
-            i += 1;
-            options->field_order = argv[i];
-            options->field_order_len = strlen32(options->field_order);
+            options->field_order = bib_default_field_order;
+            options->field_order_len = SIZEOF(bib_default_field_order) - 1;
+            if (bib_has_order_argument(argc, argv, i,
+                                       options->input_path != NULL)) {
+                i += 1;
+                options->field_order = argv[i];
+                options->field_order_len = strlen32(argv[i]);
+            }
             continue;
         }
         if (!options_ended && STREQUAL(arg, arg_len, "--sort-by")) {
-            if (options->entry_order != NULL || i + 1 >= argc) {
-                error("Option %s requires one sort list.\n", arg);
+            if (options->entry_order != NULL) {
+                error("Option %s may only be specified once.\n", arg);
                 return false;
             }
-            i += 1;
-            options->entry_order = argv[i];
-            options->entry_order_len = strlen32(options->entry_order);
+            options->entry_order = "key";
+            options->entry_order_len = 3;
+            if (bib_has_order_argument(argc, argv, i,
+                                       options->input_path != NULL)) {
+                i += 1;
+                options->entry_order = argv[i];
+                options->entry_order_len = strlen32(argv[i]);
+            }
             continue;
         }
         if (!options_ended && arg[0] == '-') {
@@ -234,8 +282,9 @@ main(int argc, char **argv) {
     }
 #endif
 
-    if (!bib_field_order_init(&order, options.field_order,
-                              options.field_order_len)) {
+    if (options.field_order
+            && !bib_field_order_init(&order, options.field_order,
+                                     options.field_order_len)) {
         bib_field_order_free(&order);
         error("Invalid field priority list. Use comma-separated names.\n");
         if (options.check_only) {
@@ -244,13 +293,9 @@ main(int argc, char **argv) {
         fatal(EXIT_FAILURE);
     }
 
-    if (options.entry_order) {
-        entry_order_valid = bib_field_order_init(&entry_order,
-                                                 options.entry_order,
-                                                 options.entry_order_len);
-    } else {
-        entry_order_valid = bib_field_order_init(&entry_order, SL("key"));
-    }
+    entry_order_valid = !options.entry_order
+        || bib_field_order_init(&entry_order, options.entry_order,
+                                options.entry_order_len);
     if (!entry_order_valid) {
         bib_field_order_free(&order);
         bib_field_order_free(&entry_order);

@@ -1,5 +1,5 @@
 @article{internal,
-  year = {2025},
   title = {Part one} % comment inside concat
       # {Part two},
+  year = {2025},
 }

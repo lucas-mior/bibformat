@@ -15,8 +15,10 @@ A C11 BibTeX formatter using `cbase` only.
 bibformat input.bib                  # formatted bibliography to stdout
 bibformat -i input.bib               # format the input file in place
 bibformat -o output.bib input.bib    # formatted bibliography to another file
+bibformat --field-order input.bib     # standard field priorities
 bibformat --field-order 'year,author,title' input.bib
 bibformat --field-order none input.bib
+bibformat --sort-by input.bib         # sort entries by citation key
 bibformat --sort-by year,author,key input.bib
 bibformat --sort-by none input.bib
 bibformat --check input.bib            # do not write, check formatting status
@@ -97,8 +99,9 @@ percent escaping.
 
 ### Field ordering
 
-Stage 7 sorts fields within ordinary entries, with case-insensitive priorities.
-The default priority is:
+Fields retain their original order unless `--field-order` is specified.
+The bare `--field-order` option enables sorting within ordinary entries
+using the following case-insensitive priorities:
 
 ```text
 author,year,title,doi,editor,journal,booktitle,volume,number,pages,
@@ -133,7 +136,8 @@ contain arbitrary BibTeX text, including non-prose material.
 
 ### Entry ordering
 
-By default entries are sorted case-insensitively by citation key. Use
+Entries retain their original order unless `--sort-by` is specified.
+The bare `--sort-by` option sorts case-insensitively by citation key. Use
 `--sort-by 'year,author,title'` to sort by multiple fields; the citation key
 always serves as the final tie-breaker. Missing fields sort after present
 fields, and equal keys preserve their original relative order. Unexpanded
@@ -148,10 +152,19 @@ of entries separated by whitespace. Non-whitespace top-level text, `@comment`,
 Whitespace between entries remains at its original position. An entry's own
 field comments move with its fields and entry.
 
-Within one sortable run, `crossref` dependencies require child entries to
+When entry sorting is enabled, within one sortable run `crossref` dependencies
+require child entries to
 precede their parent entries even if that overrides the configured sort keys.
 Cycles are rejected with a source diagnostic; dependencies spanning different
-runs are not reordered across fixed boundaries.
+runs are not reordered across fixed boundaries. With sorting disabled, no
+crossref-based reordering or cycle check is performed.
+
+The two sorting options are independent and can be combined. For example,
+`bibformat --sort-by --field-order input.bib` enables both standard orders.
+Each option may appear before or after the input filename. A `.bib` filename
+is treated as the input rather than an optional list if no input has yet been
+specified. To disambiguate unusual filenames, put the input first or separate
+it with `--`, as in `bibformat --sort-by -- input`.
 
 ### Duplicate citations
 
@@ -218,7 +231,8 @@ check the 80-column limit. Fixtures with intentionally overlong indivisible
 tokens use an optional `.bib.allow-overwidth` marker. A fixture may specify a
 custom field order in an optional `.bib.order` file (field priorities) and
 `.bib.sort` file (entry sort priorities), each containing a comma-separated
-list or `none`.
+list or `none`. Without these files, fixtures preserve the corresponding
+input order.
 Invalid parser fixtures use `.bib.stderr.expected`, and unsupported wrapping
 cases use `.bib.format.stderr.expected`. The runner discovers fixtures
 automatically and does not rewrite golden outputs.
@@ -239,5 +253,5 @@ The golden fixtures named `format_header_*.bib` cover these boundaries.
 
 The `format_long_url_ben2026.bib` fixture contains the original EPE BEN2026
 entry and its exact expected formatting. Its `.order` file contains `none`,
-so the example retains the supplied field order; the normal default field
-sorting remains unchanged. The long URL is kept on the `url = {...},` line.
+so the example explicitly retains the supplied field order, which is also
+the default behavior. The long URL is kept on the `url = {...},` line.

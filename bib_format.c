@@ -394,54 +394,51 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
         str_clear(output);
         return false;
     }
+    // Normalize whitespace after all sections have been written.
+    int32 written = 0;
+    int32 line_start = 0;
+    int32 newlines = 0;
 
-    {
-        // Normalize whitespace after all sections have been written.
-        int32 written = 0;
-        int32 line_start = 0;
-        int32 newlines = 0;
+    for (int32 i = 0; i < output->len; i += 1) {
+        char ch = output->data[i];
+        bool crlf = ch == '\r' && i + 1 < output->len
+            && output->data[i + 1] == '\n';
 
-        for (int32 i = 0; i < output->len; i += 1) {
-            char ch = output->data[i];
-            bool crlf = ch == '\r' && i + 1 < output->len
-                && output->data[i + 1] == '\n';
-
-            if (ch == '\n' || crlf
-                    || (ch == '\0' && i == output->len - 1)) {
-                while (written > line_start
-                        && (output->data[written - 1] == ' '
-                            || output->data[written - 1] == '\t')) {
-                    written -= 1;
-                }
-                if (written > line_start) {
-                    newlines = 0;
-                }
-                if (ch == '\0' || newlines < 2) {
-                    output->data[written] = ch;
-                    written += 1;
-                    if (crlf) {
-                        output->data[written] = '\n';
-                        written += 1;
-                    }
-                    newlines += 1;
-                }
-                if (crlf) {
-                    i += 1;
-                }
-                line_start = written;
-            } else {
+        if (ch == '\n' || crlf
+                || (ch == '\0' && i == output->len - 1)) {
+            while (written > line_start
+                    && (output->data[written - 1] == ' '
+                        || output->data[written - 1] == '\t')) {
+                written -= 1;
+            }
+            if (written > line_start) {
+                newlines = 0;
+            }
+            if (ch == '\0' || newlines < 2) {
                 output->data[written] = ch;
                 written += 1;
+                if (crlf) {
+                    output->data[written] = '\n';
+                    written += 1;
+                }
+                newlines += 1;
             }
+            if (crlf) {
+                i += 1;
+            }
+            line_start = written;
+        } else {
+            output->data[written] = ch;
+            written += 1;
         }
-        while (written > line_start
-                && (output->data[written - 1] == ' '
-                    || output->data[written - 1] == '\t')) {
-            written -= 1;
-        }
-        if (output->data) {
-            str_set(output, output->data, written);
-        }
+    }
+    while (written > line_start
+            && (output->data[written - 1] == ' '
+                || output->data[written - 1] == '\t')) {
+        written -= 1;
+    }
+    if (output->data) {
+        str_set(output, output->data, written);
     }
     return true;
 }
@@ -451,20 +448,8 @@ bib_format_document(BibDocument *document, BibScan *scan, BibAst *ast,
                     String *output, BibFormatError *diagnostic) {
     BibFieldOrder order = {0};
     BibFieldOrder entry_order = {0};
-    bool success;
-
-    if (!bib_field_order_init(&order, NULL, 0)) {
-        return false;
-    }
-    if (!bib_field_order_init(&entry_order, SL("key"))) {
-        bib_field_order_free(&order);
-        return false;
-    }
-    success = bib_format_document_ordered(document, scan, ast, &order,
-                                          &entry_order, output, diagnostic);
-    bib_field_order_free(&entry_order);
-    bib_field_order_free(&order);
-    return success;
+    return bib_format_document_ordered(document, scan, ast, &order,
+                                       &entry_order, output, diagnostic);
 }
 
 #if TESTING_bib_format

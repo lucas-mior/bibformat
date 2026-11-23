@@ -1,6 +1,6 @@
 @article{simple,
-  author = {Jane Doe},
-  year = {2025},
   title = {Short title},
+  year = {2025},
   asme_paper_number = {TSEA-24-1206},
+  author = {Jane Doe},
 }

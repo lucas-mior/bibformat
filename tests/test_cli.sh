@@ -288,7 +288,7 @@ for invalid in 'author,AUTHOR' 'year,' 'year,,title' 'year,!bad' ''; do
     fi
 done
 if "$program" --field-order > /dev/null 2>&1; then
-    echo 'Missing field priority was accepted' >&2
+    echo 'Missing input with --field-order was accepted' >&2
     exit 1
 fi
 
@@ -298,13 +298,68 @@ cmp "$tmpdir/input.bib" "$tmpdir/hardlink.bib"
     > "$tmpdir/sorted.bib"
 cmp tests/fixtures/sort_entries.bib.expected "$tmpdir/sorted.bib"
 
-"$program" --sort-by year tests/fixtures/sort_by_year.bib \
+"$program" --field-order --sort-by year tests/fixtures/sort_by_year.bib \
     > "$tmpdir/sorted_year.bib"
 cmp tests/fixtures/sort_by_year.bib.expected "$tmpdir/sorted_year.bib"
 
 "$program" --sort-by none tests/fixtures/sort_disabled.bib \
     > "$tmpdir/unsorted.bib"
 cmp tests/fixtures/sort_disabled.bib.expected "$tmpdir/unsorted.bib"
+
+# Both options are independent and optional lists select the old defaults.
+cat > "$tmpdir/order.bib" <<'EOF'
+@article{zeta,
+  title = {Z},
+  year = {2024},
+  author = {A},
+}
+@article{alpha,
+  title = {A},
+  year = {2023},
+  author = {B},
+}
+EOF
+"$program" "$tmpdir/order.bib" > "$tmpdir/order.default"
+cmp "$tmpdir/order.bib" "$tmpdir/order.default"
+"$program" --check "$tmpdir/order.bib"
+"$program" --sort-by none --field-order none "$tmpdir/order.bib" \
+    > "$tmpdir/order.none"
+cmp "$tmpdir/order.default" "$tmpdir/order.none"
+"$program" --sort-by "$tmpdir/order.bib" > "$tmpdir/order.entries"
+"$program" --sort-by key "$tmpdir/order.bib" > "$tmpdir/order.explicit"
+cmp "$tmpdir/order.entries" "$tmpdir/order.explicit"
+test "$(grep '^@article' "$tmpdir/order.entries" | head -1)" = '@article{alpha,'
+test "$(grep '^  ' "$tmpdir/order.entries" | head -1)" = '  title = {A},'
+"$program" --field-order "$tmpdir/order.bib" > "$tmpdir/order.fields"
+test "$(grep '^@article' "$tmpdir/order.fields" | head -1)" = '@article{zeta,'
+test "$(grep '^  ' "$tmpdir/order.fields" | head -1)" = '  author = {A},'
+"$program" --field-order --sort-by "$tmpdir/order.bib" \
+    > "$tmpdir/order.both"
+"$program" "$tmpdir/order.bib" --sort-by --field-order \
+    > "$tmpdir/order.trailing"
+cmp "$tmpdir/order.both" "$tmpdir/order.trailing"
+"$program" --sort-by "$tmpdir/order.bib" --field-order \
+    > "$tmpdir/order.middle"
+cmp "$tmpdir/order.both" "$tmpdir/order.middle"
+"$program" --sort-by --field-order -- "$tmpdir/order.bib" \
+    > "$tmpdir/order.separator"
+cmp "$tmpdir/order.both" "$tmpdir/order.separator"
+"$program" --sort-by --field-order --check "$tmpdir/order.both"
+"$program" --sort-by -o "$tmpdir/order.output" "$tmpdir/order.bib"
+cmp "$tmpdir/order.entries" "$tmpdir/order.output"
+if "$program" --sort-by --sort-by "$tmpdir/order.bib" >/dev/null 2>&1; then
+    echo 'Repeated --sort-by accepted' >&2
+    exit 1
+fi
+if "$program" --field-order --field-order "$tmpdir/order.bib" \
+        >/dev/null 2>&1; then
+    echo 'Repeated --field-order accepted' >&2
+    exit 1
+fi
+# Crossref dependencies do not change input order unless entry sorting is on.
+"$program" tests/fixtures/sort_crossref_cycle.bib > "$tmpdir/cycle.unsorted"
+test "$(grep '^@article' "$tmpdir/cycle.unsorted" | head -1)" = '@article{beta,'
+"$program" --check "$tmpdir/cycle.unsorted"
 
 for sort in '' 'year,' 'year,YEAR' 'year,,author' '!illegal'; do
     if "$program" --sort-by "$sort" tests/fixtures/sort_entries.bib \
@@ -314,7 +369,7 @@ for sort in '' 'year,' 'year,YEAR' 'year,,author' '!illegal'; do
     fi
 done
 
-if "$program" -o "$tmpdir/cycle.bib" \
+if "$program" --sort-by -o "$tmpdir/cycle.bib" \
         tests/fixtures/sort_crossref_cycle.bib \
         > "$tmpdir/cycle.stdout" 2> "$tmpdir/cycle.stderr"; then
     echo 'Cyclic crossref accepted' >&2
@@ -337,7 +392,7 @@ fi
 
 cp tests/fixtures/sort_crossref_cycle.bib "$tmpdir/in-place-cycle.bib"
 cp "$tmpdir/in-place-cycle.bib" "$tmpdir/in-place-cycle.original"
-if "$program" -i "$tmpdir/in-place-cycle.bib" > /dev/null 2>&1; then
+if "$program" -i --sort-by "$tmpdir/in-place-cycle.bib" > /dev/null 2>&1; then
     echo 'Cyclic crossref was accepted for in-place formatting' >&2
     exit 1
 fi

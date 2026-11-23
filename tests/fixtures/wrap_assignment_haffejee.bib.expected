@@ -1,18 +1,27 @@
 @article{haffejee2025,
   author = {Rashid A. Haffejee and Pieter Rousseau and Ryno Laubscher},
-  year = {2025},
   title =
     {{Part-Load Performance Analysis of a Modular Biomass Boiler With a Combined
       Heat and Power Industrial Rankine Cycle and Supplementary sCO$_2$ Brayton
       Cycle}},
-  doi = {10.1115/1.4066966},
   journal = {Journal of Thermal Science and Engineering Applications},
+  year = {2025},
+  month = jan,
   volume = {17},
   number = {1},
   pages = {011010},
+  eid = {011010},
   publisher = {ASME},
-  month = jan,
+  type = {Research Papers},
+  asme_paper_number = {TSEA-24-1206},
+  doi = {10.1115/1.4066966},
+  citations = {2},
   url = {https://doi.org/10.1115/1.4066966},
+  online_date = {2024-11-14},
+  published_online = {November 14, 2024},
+  keywords =
+    {Boilers, Brayton cycle, Cycles, Rankine cycle, Stress, Temperature,
+     Biomass, Valves, Compressors, Pressure},
   annotation =
     {The addition of a supplementary high-efficiency cycle integrated with an
      existing steam power cycle may increase energy efficiency and net
@@ -38,13 +47,4 @@
      a single convective-dominant heater, and a dual heater configuration with a
      radiative and a convective heater.  The single heater configuration is
      preferred to minimize adverse impacts on the Rankine cycle superheaters.},
-  eid = {011010},
-  type = {Research Papers},
-  asme_paper_number = {TSEA-24-1206},
-  citations = {2},
-  online_date = {2024-11-14},
-  published_online = {November 14, 2024},
-  keywords =
-    {Boilers, Brayton cycle, Cycles, Rankine cycle, Stress, Temperature,
-     Biomass, Valves, Compressors, Pressure},
 }
