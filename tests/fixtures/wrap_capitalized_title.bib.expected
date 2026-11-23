@@ -1,17 +1,17 @@
 @article{haffejee2025,
   author = {Rashid A. Haffejee and Pieter Rousseau and Ryno Laubscher},
+  year = {2025},
   title =
     {{Part-Load Performance Analysis of a Modular Biomass Boiler With a Combined
       Heat and Power Industrial Rankine Cycle and Supplementary sCO$_2$ Brayton
       Cycle}},
+  doi = {10.1115/1.4066966},
   journal = {Journal of Thermal Science and Engineering Applications},
-  year = {2025},
   volume = {17},
   number = {1},
   pages = {011010},
   publisher = {ASME},
   month = jan,
-  doi = {10.1115/1.4066966},
   url = {https://doi.org/10.1115/1.4066966},
   annotation =
     {The addition of a supplementary high-efficiency cycle integrated with an

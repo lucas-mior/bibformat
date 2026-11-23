@@ -1,7 +1,7 @@
 % A header
 
 @article{comments,
-  title = {Example}, % attached to title
   % attached to year
   year = {2026},
+  title = {Example}, % attached to title
 }

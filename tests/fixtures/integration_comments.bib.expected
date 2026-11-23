@@ -1,14 +1,14 @@
 % First section
 @article{a,
   author = {Person A},
-  title = {A thermofluid network model},
   year = {2019},
+  title = {A thermofluid network model},
 }
 @article{z,
   author = {Person Z},
+  year = {2020},
   % Comment for title follows it when sorted
   title = {The use of 60\% biomass fuel},
-  year = {2020},
 }
 
 % Second section

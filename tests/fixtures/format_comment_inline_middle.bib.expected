@@ -2,6 +2,6 @@
   author = {Ada}, % This long inline author comment must remain associated with
    % its author field even when formatting wraps it onto several lines in the
    % bibliography source.
-  title = {After},
   year = {2020},
+  title = {After},
 }

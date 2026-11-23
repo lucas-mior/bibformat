@@ -1,11 +1,11 @@
 % Biomass boilers: keep this heading here
 @article{haffejee2025,
   author = {Rashid A. Haffejee and Pieter Rousseau},
+  year = {2025},
   title =
     {{Part-Load Performance Analysis of a Modular Biomass Boiler With a Combined
       Heat and Power Industrial Rankine Cycle and Supplementary sCO$_2$ Brayton
       Cycle}},
-  year = {2025},
   annotation =
     {Detailed studies of a supplementary Brayton cycle show that output at 60\%
      load can change considerably with configuration.  This sentence should wrap
@@ -14,19 +14,19 @@
 
 @article{zhou2006,
   author = {Chen and Zhou},
-  title = {Boiler efficiency at 60\% load},
   year = {2006},
+  title = {Boiler efficiency at 60\% load},
   url = {https://example.test/boiler%20model},
 }
 
 % Control strategies: this comment stays between sections
 @article{beta,
   author = {João Pessoa},
-  title = {Temperature and efficiency at 75\% nominal load},
   year = {2021},
+  title = {Temperature and efficiency at 75\% nominal load},
 }
 @article{gamma,
   author = {Érica Silva},
-  title = {Controle avançado de combustão em caldeiras a biomassa},
   year = {2022},
+  title = {Controle avançado de combustão em caldeiras a biomassa},
 }

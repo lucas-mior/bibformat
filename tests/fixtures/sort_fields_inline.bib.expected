@@ -1,5 +1,5 @@
 @book{commentinline,
   author = {Ada}, % keep with author
-  title = {Hello}, % keep with title
   year = {2020}, % keep with year
+  title = {Hello}, % keep with title
 }

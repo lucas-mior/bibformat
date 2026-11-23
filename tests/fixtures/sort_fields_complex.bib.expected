@@ -4,8 +4,8 @@
 
 @inproceedings{complex,
   author = {M. Smith},
-  title = {Biomass and {sCO2}},
   year = {2025},
+  title = {Biomass and {sCO2}},
   month = jan # {uary},
   note = {An {Important} group with 60\% efficiency},
 }

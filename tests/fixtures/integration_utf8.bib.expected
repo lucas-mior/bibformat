@@ -1,14 +1,14 @@
 @article{utf8_one,
   author = {Álvaro Sá},
+  year = {2020},
   title =
     {Considerações sobre energia, vaporização e a operação de caldeiras com
      biomassa},
-  year = {2020},
 }
 @article{utf8_two,
   author = {João André da Conceição and José Émile Lopes},
+  year = {2026},
   title =
     {Modelação de caldeiras aquatubulares sob condições não lineares de pressão,
      temperatura e densidade em diversas situações experimentais},
-  year = {2026},
 }

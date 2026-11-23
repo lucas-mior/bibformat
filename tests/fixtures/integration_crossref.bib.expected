@@ -8,8 +8,8 @@
   crossref = {aaa_parent},
 }
 @book{aaa_parent,
-  title = {Energy systems and thermal performance},
   year = {2025},
+  title = {Energy systems and thermal performance},
 }
 
 @comment{Entries below are a separate group}

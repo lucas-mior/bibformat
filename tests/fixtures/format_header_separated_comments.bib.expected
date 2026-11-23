@@ -4,6 +4,6 @@
 % it needs wrapping.
 
 @article{a,
-  title = {A},
   year = {2026},
+  title = {A},
 }

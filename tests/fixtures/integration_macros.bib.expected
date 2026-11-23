@@ -4,14 +4,14 @@
 }
 
 @article{a,
+  year = {2022},
   title = {Control of a biomass boiler at 80\% load},
   journal = series,
-  year = {2022},
 }
 
 @article{z,
-  journal = series,
   year = {2024},
+  journal = series,
   month = jan,
   note = {Part one} # { part two},
 }

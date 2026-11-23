@@ -1,6 +1,6 @@
 @book{missing,
-  title = {A Title},
   year = {2019},
+  title = {A Title},
   zzextra = {third},
   qqextra = {fourth},
 }
