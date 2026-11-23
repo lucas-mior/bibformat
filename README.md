@@ -97,10 +97,21 @@ Comments on their own lines immediately preceding a field travel with that
 field. An inline comment after a field travels with the preceding field.
 Standalone comments after the final field remain at the end of the entry.
 Comments between parts of a concatenated value, or between a field name and
-its value, cause that particular field to be preserved verbatim to prevent
-comment loss. Such preserved fields can retain noncanonical formatting and
-unescaped percent signs. Top-level comments and special entries stay at their
-original positions.
+its value, cause that particular field to retain its original value syntax.
+Such preserved fields can retain noncanonical formatting and unescaped percent
+signs. Their `%` comments are still wrapped to the column limit. Top-level
+comments and special entries stay at their original positions.
+
+Long `%` comments, including top-level, field-associated, and inline comments,
+are wrapped to at most 80 UTF-8 display columns. Each continuation line starts
+with a new `%` marker. Whitespace at wrap points may be normalized, but the
+comment's non-whitespace text is preserved. Extremely long comment tokens can
+split between UTF-8 characters without truncation. Inline continuations use
+three-space indentation to keep them attached to their field on subsequent
+formatting passes; ordinary field comments use two spaces. Top-level `%`
+comments still separate independently sorted sections even after wrapping.
+The contents of `@comment{...}` blocks remain untouched because they can
+contain arbitrary BibTeX text, including non-prose material.
 
 ### Entry ordering
 

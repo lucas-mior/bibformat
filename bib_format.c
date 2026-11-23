@@ -14,6 +14,7 @@
 #include "bib_escape.c"
 #include "bib_wrap.c"
 #include "bib_sort.c"
+#include "bib_comment.c"
 
 #define BIB_FIELD_EQUALS_COLUMN 22
 
@@ -49,6 +50,39 @@ bib_gap_has_comment(BibDocument *document, int32 start, int32 end) {
 }
 
 static bool
+bib_write_comment_gap(String *output, BibDocument *document, BibSpan gap,
+                      BibFormatError *diagnostic) {
+    int32 start = gap.start;
+    int32 pos = start;
+
+    while (pos < gap.end) {
+        if (document->source[pos] != '%') {
+            pos += 1;
+            continue;
+        }
+        bib_write_span(output, document, (BibSpan){start, pos});
+        start = pos;
+        while (pos < gap.end && document->source[pos] != '\n'
+                && document->source[pos] != '\r') {
+            pos += 1;
+        }
+        if (pos < gap.end && document->source[pos] == '\r') {
+            pos += 1;
+        }
+        if (pos < gap.end && document->source[pos] == '\n') {
+            pos += 1;
+        }
+        if (!bib_comment_write(output, document, (BibSpan){start, pos},
+                               2, diagnostic)) {
+            return false;
+        }
+        start = pos;
+    }
+    bib_write_span(output, document, (BibSpan){start, pos});
+    return true;
+}
+
+static bool
 bib_write_field(String *output, BibDocument *document, BibField *field,
                 BibFormatError *diagnostic) {
     String preview = {0};
@@ -72,8 +106,27 @@ bib_write_field(String *output, BibDocument *document, BibField *field,
         }
     }
     if (has_comment) {
+        BibSpan gap = {field->name.end, field->value.range.start};
+        int32 pos = gap.end;
+
         str_append(output, "  ", 2);
-        bib_write_span(output, document, field->range);
+        bib_write_span(output, document,
+                       (BibSpan){field->range.start, gap.start});
+        if (!bib_write_comment_gap(output, document, gap, diagnostic)) {
+            return false;
+        }
+        for (int32 i = 1; i < ARRAY_LEN(field->value.parts); i += 1) {
+            BibValuePart *previous = &field->value.parts[i - 1];
+            BibValuePart *next = &field->value.parts[i];
+
+            gap = (BibSpan){previous->range.end, next->range.start};
+            bib_write_span(output, document, (BibSpan){pos, gap.start});
+            if (!bib_write_comment_gap(output, document, gap, diagnostic)) {
+                return false;
+            }
+            pos = gap.end;
+        }
+        bib_write_span(output, document, (BibSpan){pos, field->range.end});
         str_append_byte(output, ',');
         return true;
     }
@@ -114,14 +167,17 @@ bib_write_field(String *output, BibDocument *document, BibField *field,
     return true;
 }
 
-static void
-bib_write_comments(String *output, BibDocument *document, BibSpan *comments) {
+static bool
+bib_write_comments(String *output, BibDocument *document, BibSpan *comments,
+                   BibFormatError *diagnostic) {
     for (int32 i = 0; i < ARRAY_LEN(comments); i += 1) {
         str_append(output, "  ", 2);
-        bib_write_span(output, document, comments[i]);
+        if (!bib_comment_write(output, document, comments[i], 2, diagnostic)) {
+            return false;
+        }
         str_append_byte(output, '\n');
     }
-    return;
+    return true;
 }
 
 static bool
@@ -157,7 +213,10 @@ bib_write_regular(String *output, BibDocument *document,
     for (int32 i = 0; i < ARRAY_LEN(sorted.fields); i += 1) {
         BibSortedField *item = &sorted.fields[i];
 
-        bib_write_comments(output, document, item->before);
+        if (!bib_write_comments(output, document, item->before, diagnostic)) {
+            success = false;
+            break;
+        }
         if (!bib_write_field(output, document,
                              &entry->fields[item->index], diagnostic)) {
             success = false;
@@ -166,19 +225,63 @@ bib_write_regular(String *output, BibDocument *document,
         if (ARRAY_LEN(item->after) == 0) {
             str_append_byte(output, '\n');
         } else {
-            str_append_byte(output, ' ');
-            bib_write_span(output, document, item->after[0]);
+            BibSpan first_comment = item->after[0];
+            int32 indent = 0;
+            int32 line_start = output->len;
+            int32 remaining;
+            int32 line_width;
+            char *line_text;
+
+            while (first_comment.start - indent > 0
+                    && document->source[first_comment.start - indent - 1]
+                       == ' ') {
+                indent += 1;
+            }
+            while (line_start > 0 && output->data[line_start - 1] != '\n') {
+                line_start -= 1;
+            }
+            remaining = output->len - line_start;
+            line_text = output->data + line_start;
+            line_width = bib_comment_columns(line_text, remaining, 0);
+
+            if (line_width + 2 > BIB_COMMENT_WIDTH || indent == 3) {
+                str_append(output, "\n   ", 4);
+            } else {
+                str_append_byte(output, ' ');
+            }
+            if (!bib_comment_write(output, document, first_comment,
+                                   3, diagnostic)) {
+                success = false;
+                break;
+            }
             str_append_byte(output, '\n');
             for (int32 j = 1; j < ARRAY_LEN(item->after); j += 1) {
-                str_append(output, "  ", 2);
-                bib_write_span(output, document, item->after[j]);
+                BibSpan comment = item->after[j];
+                int32 original_indent = 0;
+                int32 continuation_indent;
+
+                while (comment.start - original_indent > 0
+                        && document->source[comment.start - original_indent - 1]
+                           == ' ') {
+                    original_indent += 1;
+                }
+                continuation_indent = original_indent == 3 ? 3 : 2;
+                str_append(output, continuation_indent == 3 ? "   " : "  ",
+                           continuation_indent);
+                if (!bib_comment_write(output, document, comment,
+                                       continuation_indent, diagnostic)) {
+                    success = false;
+                    break;
+                }
                 str_append_byte(output, '\n');
             }
         }
     }
     if (success) {
-        bib_write_comments(output, document, sorted.tail);
-        str_append_byte(output, '}');
+        success = bib_write_comments(output, document, sorted.tail, diagnostic);
+        if (success) {
+            str_append_byte(output, '}');
+        }
     }
     bib_sorted_entry_free(&sorted);
     return success;
@@ -260,6 +363,14 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
         BibSection *section = &scan->sections[i];
         BibEntry *entry;
 
+        if (section->kind == BIB_SECTION_COMMENT) {
+            if (!bib_comment_write(output, document, section->range,
+                                   0, diagnostic)) {
+                success = false;
+                break;
+            }
+            continue;
+        }
         if (section->kind != BIB_SECTION_ENTRY
                 && section->kind != BIB_SECTION_STRING
                 && section->kind != BIB_SECTION_PREAMBLE) {

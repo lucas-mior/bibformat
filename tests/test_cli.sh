@@ -367,4 +367,11 @@ for input in tests/fixtures/integration_*.bib; do
     cmp "$input.expected" "$tmpdir/integration.out"
     "$program" "$@" --check "$tmpdir/integration.out"
 done
+# Long top-level and inline comments must also pass through the CLI unchanged
+# on a subsequent formatting pass.
+for input in tests/fixtures/format_comment_*.bib; do
+    "$program" "$input" > "$tmpdir/comment.out"
+    cmp "$input.expected" "$tmpdir/comment.out"
+    "$program" --check "$tmpdir/comment.out"
+done
 printf 'CLI tests passed.\n'

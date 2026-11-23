@@ -163,12 +163,18 @@ bib_check_formatted_bytes(BibDocument *document, BibScan *scan,
         int32 line_number = 1;
 
         for (int32 i = 0; i <= actual.len; i += 1) {
+            int32 line_end = i;
+
             if (i < actual.len && actual.data[i] != '\n') {
                 continue;
             }
-            if (i > line_start && actual.data[line_start] != '%'
-                    && utf8_width(actual.data + line_start, i - line_start)
-                       > 80) {
+
+            if (line_end > line_start && actual.data[line_end - 1] == '\r') {
+                line_end -= 1;
+            }
+            if (line_end > line_start
+                    && bib_comment_columns(actual.data + line_start,
+                                           line_end - line_start, 0) > 80) {
                 error2("Formatted output exceeds 80 columns on line %d\n",
                        line_number);
                 matches = false;

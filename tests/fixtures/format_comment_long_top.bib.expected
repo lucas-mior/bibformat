@@ -1,0 +1,6 @@
+% Conference eventdate contains the event dates, not an inferred publication
+% date.
+
+@misc{longtop,
+  title               = {Comment wrapping},
+}

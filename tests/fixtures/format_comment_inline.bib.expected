@@ -1,0 +1,6 @@
+@article{inline,
+  title               = {A title},
+  year                = {2025}, % A very long inline comment about this year
+   % field that should wrap without losing any of its information or changing
+   % the field association.
+}

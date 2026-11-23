@@ -1,0 +1,7 @@
+@article{x,
+  author              = {A},
+  title               = {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa},
+   % A long comment that must move to its own line when the formatted field
+   % nearly reaches column eighty.
+  year                = {2025},
+}

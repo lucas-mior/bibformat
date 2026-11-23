@@ -1,0 +1,6 @@
+%	This is a tabbed comment whose wrapped version must respect actual
+% display columns, not merely the number of bytes in each line, and must
+% preserve the text.
+@misc{tabbed,
+  title               = {X},
+}

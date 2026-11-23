@@ -1,0 +1,5 @@
+% Esta anotação é longa e deve quebrar em várias linhas sem inserir espaços
+% incorretos nas palavras ou nos acentos.
+@misc{crlf,
+  title               = {X},
+}

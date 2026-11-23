@@ -136,12 +136,18 @@ bib_collect_gap_comments(BibDocument *document, int32 start, int32 end,
                          BibSpan **tail) {
     char *source = document->source;
     bool same_line = true;
+    int32 newlines = 0;
     int32 pos = start;
 
     while (pos < end) {
         BibSpan comment = {pos, pos};
+        int32 indent_start;
+        bool marked_continuation;
 
-        if (source[pos] == '\n' || source[pos] == '\r') {
+        if (source[pos] == '\n') {
+            same_line = false;
+            newlines += 1;
+        } else if (source[pos] == '\r') {
             same_line = false;
         }
         if (source[pos] != '%') {
@@ -149,11 +155,18 @@ bib_collect_gap_comments(BibDocument *document, int32 start, int32 end,
             continue;
         }
         comment.start = pos;
+        indent_start = pos;
+        while (indent_start > start && source[indent_start - 1] == ' ') {
+            indent_start -= 1;
+        }
+        marked_continuation = pos - indent_start == 3
+            && indent_start > start && source[indent_start - 1] == '\n';
         while (pos < end && source[pos] != '\n' && source[pos] != '\r') {
             pos += 1;
         }
         comment.end = pos;
-        if (previous && same_line) {
+        if (previous && (same_line || (newlines == 1
+                                        && marked_continuation))) {
             ARRAY_PUSH(previous->after, comment);
         } else if (next) {
             ARRAY_PUSH(next->before, comment);
@@ -161,6 +174,7 @@ bib_collect_gap_comments(BibDocument *document, int32 start, int32 end,
             ARRAY_PUSH(*tail, comment);
         }
         same_line = false;
+        newlines = 0;
     }
     return;
 }

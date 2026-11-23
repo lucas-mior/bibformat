@@ -1,0 +1,5 @@
+% Informações científicas sobre pressão e temperatura precisam de documentação
+% precisa e legível para usuários internacionais.
+@article{utf8,
+  title               = {Texto},
+}

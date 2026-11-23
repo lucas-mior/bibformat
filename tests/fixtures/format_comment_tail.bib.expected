@@ -1,0 +1,5 @@
+@article{x,
+  title               = {Text},
+  % This is a very long tail comment at the end of this bibliography entry which
+  % must be wrapped without becoming a new bibliography entry.
+}

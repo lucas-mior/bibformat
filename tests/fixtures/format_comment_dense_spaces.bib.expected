@@ -1,0 +1,5 @@
+% This comment starts after an enormous whitespace run and should still respect
+% the width limit while retaining all its words.
+@misc{space,
+  title               = {X},
+}
