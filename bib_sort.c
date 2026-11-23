@@ -38,28 +38,27 @@ static char bib_default_field_order[] =
     "publisher,address,month,url,annotation,abstract,note";
 
 static bool
-bib_field_order_init(BibFieldOrder *order, char *spec) {
+bib_field_order_init(BibFieldOrder *order, char *spec, int32 spec_len) {
     int32 pos = 0;
-    int32 len;
 
     if (spec == NULL) {
         spec = bib_default_field_order;
+        spec_len = SIZEOF(bib_default_field_order) - 1;
     }
-    if (strequal(spec, "none")) {
+    if (STREQUAL(spec, spec_len, "none")) {
         return true;
     }
-    len = strlen32(spec);
-    if (len == 0) {
+    if (spec_len <= 0) {
         return false;
     }
-    while (pos < len) {
+    while (pos < spec_len) {
         BibFieldPriority item = {0};
 
-        while (pos < len && is_space(spec[pos])) {
+        while (pos < spec_len && is_space(spec[pos])) {
             pos += 1;
         }
         item.name = spec + pos;
-        while (pos < len) {
+        while (pos < spec_len) {
             char ch = spec[pos];
 
             if (!(is_alnum(ch) || ch == '_' || ch == '-'
@@ -72,10 +71,10 @@ bib_field_order_init(BibFieldOrder *order, char *spec) {
         if (item.length == 0) {
             return false;
         }
-        while (pos < len && is_space(spec[pos])) {
+        while (pos < spec_len && is_space(spec[pos])) {
             pos += 1;
         }
-        if (pos < len && spec[pos] != ',') {
+        if (pos < spec_len && spec[pos] != ',') {
             return false;
         }
         for (int32 i = 0; i < ARRAY_LEN(order->priorities); i += 1) {
@@ -86,9 +85,9 @@ bib_field_order_init(BibFieldOrder *order, char *spec) {
             }
         }
         ARRAY_PUSH(order->priorities, item);
-        if (pos < len) {
+        if (pos < spec_len) {
             pos += 1;
-            if (pos == len) {
+            if (pos == spec_len) {
                 return false;
             }
         }
@@ -513,25 +512,25 @@ main(void) {
     BibSortedEntry sorted = {0};
     BibFieldOrder order = {0};
 
-    ASSERT(bib_field_order_init(&order, "year, Author, title"));
+    ASSERT(bib_field_order_init(&order, SL("year, Author, title")));
     ASSERT_EQ(ARRAY_LEN(order.priorities), 3);
     bib_field_order_free(&order);
 
-    ASSERT(!bib_field_order_init(&order, "author,AUTHOR"));
+    ASSERT(!bib_field_order_init(&order, SL("author,AUTHOR")));
     bib_field_order_free(&order);
-    ASSERT(!bib_field_order_init(&order, "title,"));
+    ASSERT(!bib_field_order_init(&order, SL("title,")));
     bib_field_order_free(&order);
-    ASSERT(!bib_field_order_init(&order, "year,,title"));
+    ASSERT(!bib_field_order_init(&order, SL("year,,title")));
     bib_field_order_free(&order);
-    ASSERT(!bib_field_order_init(&order, "title,!illegal"));
+    ASSERT(!bib_field_order_init(&order, SL("title,!illegal")));
     bib_field_order_free(&order);
-    ASSERT(bib_field_order_init(&order, "none"));
+    ASSERT(bib_field_order_init(&order, SL("none")));
     ASSERT_EQ(ARRAY_LEN(order.priorities), 0);
     bib_field_order_free(&order);
 
     ASSERT(bib_scan_document(&document, &scan));
     ASSERT(bib_parse_document(&document, &scan, &ast));
-    ASSERT(bib_field_order_init(&order, NULL));
+    ASSERT(bib_field_order_init(&order, NULL, 0));
     bib_sorted_entry_init(&document, &scan.sections[0], &ast.entries[0],
                           &order, &sorted);
     ASSERT_EQ(ARRAY_LEN(sorted.fields), 2);

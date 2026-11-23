@@ -34,54 +34,58 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
 
     for (int32 i = 1; i < argc; i += 1) {
         char *arg = argv[i];
+        int32 arg_len = strlen32(arg);
 
-        if (!options_ended && strequal(arg, "--")) {
+        if (!options_ended && STREQUAL(arg, arg_len, "--")) {
             options_ended = true;
             continue;
         }
-        if (!options_ended && (strequal(arg, "-h")
-                               || strequal(arg, "--help"))) {
+        if (!options_ended && (STREQUAL(arg, arg_len, "-h")
+                               || STREQUAL(arg, arg_len, "--help"))) {
             options->show_help = true;
             return true;
         }
-        if (!options_ended && strequal(arg, "--check")) {
+        if (!options_ended && STREQUAL(arg, arg_len, "--check")) {
             options->check_only = true;
             continue;
         }
-        if (!options_ended && strequal(arg, "-i")) {
+        if (!options_ended && STREQUAL(arg, arg_len, "-i")) {
             options->in_place = true;
             continue;
         }
-        if (!options_ended && (strequal(arg, "-o")
-                               || strequal(arg, "--output"))) {
+        if (!options_ended && (STREQUAL(arg, arg_len, "-o")
+                               || STREQUAL(arg, arg_len, "--output"))) {
             if (options->output_path != NULL || i + 1 >= argc) {
                 error("Option %s requires one output filename.\n", arg);
                 return false;
             }
             i += 1;
             options->output_path = argv[i];
-            if (options->output_path[0] == '\0') {
+            options->output_path_len = strlen32(options->output_path);
+            if (options->output_path_len == 0) {
                 error("Output filename must not be empty.\n");
                 return false;
             }
             continue;
         }
-        if (!options_ended && strequal(arg, "--field-order")) {
+        if (!options_ended && STREQUAL(arg, arg_len, "--field-order")) {
             if (options->field_order != NULL || i + 1 >= argc) {
                 error("Option %s requires one priority list.\n", arg);
                 return false;
             }
             i += 1;
             options->field_order = argv[i];
+            options->field_order_len = strlen32(options->field_order);
             continue;
         }
-        if (!options_ended && strequal(arg, "--sort-by")) {
+        if (!options_ended && STREQUAL(arg, arg_len, "--sort-by")) {
             if (options->entry_order != NULL || i + 1 >= argc) {
                 error("Option %s requires one sort list.\n", arg);
                 return false;
             }
             i += 1;
             options->entry_order = argv[i];
+            options->entry_order_len = strlen32(options->entry_order);
             continue;
         }
         if (!options_ended && arg[0] == '-') {
@@ -93,9 +97,10 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             return false;
         }
         options->input_path = arg;
+        options->input_path_len = arg_len;
     }
 
-    if (options->input_path == NULL || options->input_path[0] == '\0') {
+    if (options->input_path == NULL || options->input_path_len == 0) {
         error("Missing input .bib filename.\n");
         return false;
     }
@@ -112,13 +117,14 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
 }
 
 static bool
-bib_output_is_input(char *input_path, char *output_path) {
+bib_output_is_input(char *input_path, int32 input_path_len,
+                    char *output_path, int32 output_path_len) {
 #if OS_UNIX
     struct stat input_stat;
     struct stat output_stat;
 #endif
 
-    if (strequal(input_path, output_path)) {
+    if (STREQUAL(input_path, input_path_len, output_path, output_path_len)) {
         return true;
     }
 #if OS_UNIX
@@ -188,6 +194,7 @@ main(int argc, char **argv) {
     BibFieldOrder entry_order = {0};
     bool success;
     bool needs_format = false;
+    bool entry_order_valid;
 
     if (!bib_parse_args(argc, argv, &options)) {
         if (options.check_only) {
@@ -200,7 +207,10 @@ main(int argc, char **argv) {
         exit(EXIT_SUCCESS);
     }
     if (options.output_path != NULL
-            && bib_output_is_input(options.input_path, options.output_path)) {
+            && bib_output_is_input(options.input_path,
+                                   options.input_path_len,
+                                   options.output_path,
+                                   options.output_path_len)) {
         error("Input and output must be different files.\n");
         if (options.check_only) {
             exit(2);
@@ -221,7 +231,8 @@ main(int argc, char **argv) {
     }
 #endif
 
-    if (!bib_field_order_init(&order, options.field_order)) {
+    if (!bib_field_order_init(&order, options.field_order,
+                              options.field_order_len)) {
         bib_field_order_free(&order);
         error("Invalid field priority list. Use comma-separated names.\n");
         if (options.check_only) {
@@ -230,9 +241,14 @@ main(int argc, char **argv) {
         fatal(EXIT_FAILURE);
     }
 
-    if (!bib_field_order_init(&entry_order,
-                              options.entry_order ? options.entry_order
-                                                  : "key")) {
+    if (options.entry_order) {
+        entry_order_valid = bib_field_order_init(&entry_order,
+                                                 options.entry_order,
+                                                 options.entry_order_len);
+    } else {
+        entry_order_valid = bib_field_order_init(&entry_order, SL("key"));
+    }
+    if (!entry_order_valid) {
         bib_field_order_free(&order);
         bib_field_order_free(&entry_order);
         error("Invalid entry sort list. Use comma-separated names.\n");
@@ -308,11 +324,13 @@ main(int argc, char **argv) {
                                 formatted.len) == 0)) {
             success = true;
         } else {
-            success = bib_atomic_write(options.input_path, &formatted,
+            success = bib_atomic_write(options.input_path,
+                                       options.input_path_len, &formatted,
                                        &document, true);
         }
     } else if (options.output_path != NULL) {
-        success = bib_atomic_write(options.output_path, &formatted,
+        success = bib_atomic_write(options.output_path,
+                                   options.output_path_len, &formatted,
                                    &document, false);
     } else {
         success = bib_write_stdout(&formatted);

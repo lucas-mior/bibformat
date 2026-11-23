@@ -124,7 +124,8 @@ bib_check_ast(BibDocument *document, BibScan *scan, BibAst *ast) {
 static bool
 bib_check_formatted_bytes(BibDocument *document, BibScan *scan,
                           BibAst *ast, char *expected, int32 expected_len,
-                          char *order_spec, char *sort_spec,
+                          char *order_spec, int32 order_spec_len,
+                          char *sort_spec, int32 sort_spec_len,
                           bool allow_overwidth) {
     String actual = {0};
     String repeated = {0};
@@ -136,9 +137,15 @@ bib_check_formatted_bytes(BibDocument *document, BibScan *scan,
     BibAst second_ast = {0};
     bool matches;
 
-    matches = bib_field_order_init(&order, order_spec)
-              && bib_field_order_init(&entry_order,
-                                      sort_spec ? sort_spec : "key");
+    matches = bib_field_order_init(&order, order_spec, order_spec_len);
+    if (matches) {
+        if (sort_spec) {
+            matches = bib_field_order_init(&entry_order,
+                                           sort_spec, sort_spec_len);
+        } else {
+            matches = bib_field_order_init(&entry_order, SL("key"));
+        }
+    }
     if (matches) {
         matches = bib_format_document_ordered(document, scan, ast, &order,
                                               &entry_order, &actual,
@@ -407,7 +414,8 @@ bib_test_fixture(char *name) {
                                            "integration_"))) {
                 success = bib_check_formatted_bytes(&document, &scan, &ast,
                                                     expected, expected_len,
-                                                    order_spec, sort_spec,
+                                                    order_spec, order_len,
+                                                    sort_spec, sort_len,
                                                     allow_overwidth);
             } else if (success) {
                 success = bib_check_scanned_bytes(&document, &scan,

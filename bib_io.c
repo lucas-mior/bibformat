@@ -27,13 +27,12 @@ bib_file_is_unchanged(char *path, BibDocument *original) {
 }
 
 static bool
-bib_atomic_write(char *path, String *output, BibDocument *original,
-                 bool in_place) {
+bib_atomic_write(char *path, int32 path_len, String *output,
+                 BibDocument *original, bool in_place) {
     struct stat info = {0};
     struct stat current = {0};
     bool exists = false;
     bool success = false;
-    int32 path_len = strlen32(path);
     String temp_path = {0};
     char *temp;
     mode_t permissions;
@@ -164,9 +163,10 @@ cleanup:
 }
 #else
 static bool
-bib_atomic_write(char *path, String *output, BibDocument *original,
-                 bool in_place) {
+bib_atomic_write(char *path, int32 path_len, String *output,
+                 BibDocument *original, bool in_place) {
     (void)path;
+    (void)path_len;
     (void)output;
     (void)original;
     (void)in_place;

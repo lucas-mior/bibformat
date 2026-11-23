@@ -8,6 +8,12 @@ typedef struct BibOptions {
     char *output_path;
     char *field_order;
     char *entry_order;
+
+    int32 input_path_len;
+    int32 output_path_len;
+    int32 field_order_len;
+    int32 entry_order_len;
+
     bool in_place;
     bool check_only;
     bool show_help;

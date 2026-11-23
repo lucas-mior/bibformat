@@ -404,10 +404,10 @@ bib_format_document(BibDocument *document, BibScan *scan, BibAst *ast,
     BibFieldOrder entry_order = {0};
     bool success;
 
-    if (!bib_field_order_init(&order, NULL)) {
+    if (!bib_field_order_init(&order, NULL, 0)) {
         return false;
     }
-    if (!bib_field_order_init(&entry_order, "key")) {
+    if (!bib_field_order_init(&entry_order, SL("key"))) {
         bib_field_order_free(&order);
         return false;
     }
