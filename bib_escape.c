@@ -13,46 +13,28 @@
 #include "bibformat.h"
 
 static bool
-bib_escape_name(char *source, int32 start, int32 end, char *name) {
-    int32 length = strlen32(name);
-
-    if (end - start != length) {
-        return false;
-    }
-    for (int32 i = 0; i < length; i += 1) {
-        char ch = source[start + i];
-
-        ch = ascii_to_lower(ch);
-        if (ch != name[i]) {
-            return false;
-        }
-    }
-    return true;
-}
-
-static bool
 bib_escape_is_url(BibDocument *document, BibSpan name) {
-    char *source = document->source;
+    char *source = document->source + name.start;
+    int32 length = name.end - name.start;
 
-    return bib_escape_name(source, name.start, name.end, "url")
-           || bib_escape_name(source, name.start, name.end, "doi")
-           || bib_escape_name(source, name.start, name.end, "file");
+    return striqual2(source, length, SL("url"))
+           || striqual2(source, length, SL("doi"))
+           || striqual2(source, length, SL("file"));
 }
 
-static bool
-bib_escape_command(char *source, int32 start, int32 end, char *name) {
-    int32 length = strlen32(name);
-    int32 after = start + length + 1;
+static int32
+bib_escape_command_end(char *source, int32 start, int32 end,
+                       char *name, int32 name_len) {
+    char *after;
 
-    if (after > end || source[start] != '\\') {
-        return false;
+    if (start >= end || source[start] != '\\') {
+        return -1;
     }
-    for (int32 i = 0; i < length; i += 1) {
-        if (source[start + 1 + i] != name[i]) {
-            return false;
-        }
+    after = BEGINS_WITH(source + start + 1, end - start - 1, name, name_len);
+    if (after == NULL || (after < source + end && is_alpha(*after))) {
+        return -1;
     }
-    return after == end || !is_alpha(source[after]);
+    return (int32)(after - source);
 }
 
 static int32
@@ -79,9 +61,7 @@ bib_escape_group_end(char *source, int32 start, int32 end,
 }
 
 static int32
-bib_escape_command_arg(char *source, int32 start, int32 end,
-                       int32 name_len, bool optional) {
-    int32 pos = start + name_len + 1;
+bib_escape_command_arg(char *source, int32 pos, int32 end, bool optional) {
     int32 after;
 
     if (pos < end && source[pos] == '*') {
@@ -104,9 +84,7 @@ bib_escape_command_arg(char *source, int32 start, int32 end,
 }
 
 static int32
-bib_escape_verbatim_end(char *source, int32 start, int32 end,
-                        int32 name_len, bool optional) {
-    int32 pos = start + name_len + 1;
+bib_escape_verbatim_end(char *source, int32 pos, int32 end, bool optional) {
     int32 after;
     char delimiter;
 
@@ -137,34 +115,37 @@ bib_escape_verbatim_end(char *source, int32 start, int32 end,
 
 static int32
 bib_escape_protected_end(char *source, int32 start, int32 end) {
-    if (bib_escape_command(source, start, end, "url")) {
-        int32 after = bib_escape_command_arg(source, start, end, 3, false);
+    int32 pos;
+    int32 after;
 
+    pos = bib_escape_command_end(source, start, end, SL("url"));
+    if (pos >= 0) {
+        after = bib_escape_command_arg(source, pos, end, false);
         return after < 0 ? end : after;
     }
-    if (bib_escape_command(source, start, end, "path")) {
-        int32 after = bib_escape_command_arg(source, start, end, 4, false);
-
+    pos = bib_escape_command_end(source, start, end, SL("path"));
+    if (pos >= 0) {
+        after = bib_escape_command_arg(source, pos, end, false);
         return after < 0 ? end : after;
     }
-    if (bib_escape_command(source, start, end, "nolinkurl")) {
-        int32 after = bib_escape_command_arg(source, start, end, 9, false);
-
+    pos = bib_escape_command_end(source, start, end, SL("nolinkurl"));
+    if (pos >= 0) {
+        after = bib_escape_command_arg(source, pos, end, false);
         return after < 0 ? end : after;
     }
-    if (bib_escape_command(source, start, end, "href")) {
-        int32 after = bib_escape_command_arg(source, start, end, 4, true);
-
+    pos = bib_escape_command_end(source, start, end, SL("href"));
+    if (pos >= 0) {
+        after = bib_escape_command_arg(source, pos, end, true);
         return after < 0 ? end : after;
     }
-    if (bib_escape_command(source, start, end, "verb")) {
-        int32 after = bib_escape_verbatim_end(source, start, end, 4, false);
-
+    pos = bib_escape_command_end(source, start, end, SL("verb"));
+    if (pos >= 0) {
+        after = bib_escape_verbatim_end(source, pos, end, false);
         return after < 0 ? end : after;
     }
-    if (bib_escape_command(source, start, end, "lstinline")) {
-        int32 after = bib_escape_verbatim_end(source, start, end, 9, true);
-
+    pos = bib_escape_command_end(source, start, end, SL("lstinline"));
+    if (pos >= 0) {
+        after = bib_escape_verbatim_end(source, pos, end, true);
         return after < 0 ? end : after;
     }
     return -1;

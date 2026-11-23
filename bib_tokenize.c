@@ -12,23 +12,6 @@
 #include "cbase.h"
 #include "bibformat.h"
 
-static bool
-bib_type_matches(char *source, BibSpan type, char *name) {
-    int32 len = strlen32(name);
-
-    if (type.end - type.start != len) {
-        return false;
-    }
-    for (int32 i = 0; i < len; i += 1) {
-        char ch = source[type.start + i];
-        ch = ascii_to_lower(ch);
-        if (ch != name[i]) {
-            return false;
-        }
-    }
-    return true;
-}
-
 static void
 bib_add_section(BibScan *scan, enum BibSectionKind kind,
                 int32 start, int32 end) {
@@ -49,6 +32,8 @@ bib_scan_header(BibDocument *document, int32 start,
     char *source = document->source;
     int32 len = document->source_len;
     int32 pos = start + 1;
+    char *type;
+    int32 type_len;
 
     if (pos >= len || !is_alpha(source[pos])) {
         return false;
@@ -72,11 +57,14 @@ bib_scan_header(BibDocument *document, int32 start,
     section->range.start = start;
     section->opener = source[pos];
     section->body.start = pos + 1;
-    if (bib_type_matches(source, section->type, "string")) {
+    type = source + section->type.start;
+    type_len = section->type.end - section->type.start;
+
+    if (striqual2(type, type_len, SL("string"))) {
         section->kind = BIB_SECTION_STRING;
-    } else if (bib_type_matches(source, section->type, "preamble")) {
+    } else if (striqual2(type, type_len, SL("preamble"))) {
         section->kind = BIB_SECTION_PREAMBLE;
-    } else if (bib_type_matches(source, section->type, "comment")) {
+    } else if (striqual2(type, type_len, SL("comment"))) {
         section->kind = BIB_SECTION_AT_COMMENT;
     } else {
         section->kind = BIB_SECTION_ENTRY;

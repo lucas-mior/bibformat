@@ -38,19 +38,6 @@ static char bib_default_field_order[] =
     "publisher,address,month,url,annotation,abstract,note";
 
 static bool
-bib_sort_name_equal(char *left, int32 left_len, char *right, int32 right_len) {
-    if (left_len != right_len) {
-        return false;
-    }
-    for (int32 i = 0; i < left_len; i += 1) {
-        if (ascii_to_lower(left[i]) != ascii_to_lower(right[i])) {
-            return false;
-        }
-    }
-    return true;
-}
-
-static bool
 bib_field_order_init(BibFieldOrder *order, char *spec) {
     int32 pos = 0;
     int32 len;
@@ -94,8 +81,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec) {
         for (int32 i = 0; i < ARRAY_LEN(order->priorities); i += 1) {
             BibFieldPriority *other = &order->priorities[i];
 
-            if (bib_sort_name_equal(item.name, item.length,
-                                    other->name, other->length)) {
+            if (striqual2(item.name, item.length, other->name, other->length)) {
                 return false;
             }
         }
@@ -183,8 +169,7 @@ bib_sorted_entry_init(BibDocument *document, BibSection *section,
         for (int32 j = 0; j < ARRAY_LEN(order->priorities); j += 1) {
             BibFieldPriority *priority = &order->priorities[j];
 
-            if (bib_sort_name_equal(name, length,
-                                    priority->name, priority->length)) {
+            if (striqual2(name, length, priority->name, priority->length)) {
                 item.priority = j;
                 break;
             }
@@ -257,15 +242,15 @@ bib_entry_sort_value(BibDocument *document, BibEntry *entry,
                      BibFieldPriority *priority) {
     BibSpan range = {-1, -1};
 
-    if (bib_sort_name_equal(priority->name, priority->length, SL("key"))) {
+    if (striqual2(priority->name, priority->length, SL("key"))) {
         return entry->key;
     }
     for (int32 i = 0; i < ARRAY_LEN(entry->fields); i += 1) {
         BibField *field = &entry->fields[i];
         int32 length = field->name.end - field->name.start;
+        char *name = document->source + field->name.start;
 
-        if (!bib_sort_name_equal(document->source + field->name.start,
-                                 length, priority->name, priority->length)) {
+        if (!striqual2(name, length, priority->name, priority->length)) {
             continue;
         }
         range = field->value.range;
@@ -362,9 +347,9 @@ bib_entry_crossref_is(BibDocument *document, BibEntry *child,
         BibSpan value;
         BibValuePart *part;
         int32 len = field->name.end - field->name.start;
+        char *name = document->source + field->name.start;
 
-        if (!bib_sort_name_equal(document->source + field->name.start,
-                                 len, SL("crossref"))
+        if (!striqual2(name, len, SL("crossref"))
                 || ARRAY_LEN(field->value.parts) != 1) {
             continue;
         }
