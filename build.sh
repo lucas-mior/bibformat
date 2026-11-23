@@ -120,6 +120,9 @@ test)
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_sort=1 \
         -o bin/bibformat_sort_test bib_sort.c $LDFLAGS
     ./bin/bibformat_sort_test
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_dedup=1 \
+        -o bin/bibformat_dedup_test bib_dedup.c $LDFLAGS
+    ./bin/bibformat_dedup_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_escape=1 \
         -o bin/bibformat_escape_test \
         bib_escape.c $LDFLAGS

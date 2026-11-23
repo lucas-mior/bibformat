@@ -153,6 +153,23 @@ precede their parent entries even if that overrides the configured sort keys.
 Cycles are rejected with a source diagnostic; dependencies spanning different
 runs are not reordered across fixed boundaries.
 
+### Duplicate citations
+
+Ordinary entries with the same citation key (case-insensitively) are merged,
+including across comments, `@string`, and other sorting boundaries. The first
+entry supplies the citation key and entry type; fields occurring only in later
+entries are added without discarding unknown fields or their associated `%`
+comments. The original field-order and entry-sort options remain effective.
+
+Shared field names and values are compared case-insensitively, with wrapped
+whitespace normalized and enclosing quotes or braces ignored for comparison.
+For concatenated values, corresponding `#` parts must match. If a field's
+values conflict, or matching citation keys have different entry types, the
+formatter reports a source location and fails without producing an output
+file or replacing an existing one. Empty field values count as present and
+must match other occurrences; they are not silently overwritten. `@string`
+and other special entries are not deduplicated.
+
 ### Validation and safe output
 
 The formatter reparses its generated output and formats it a second time,
@@ -191,7 +208,7 @@ check and rename remain a potential race. Input reading uses `cbase`'s
 ## Tests
 
 `build.sh test` runs CLI tests, standalone scanner/parser/formatter/escaping/
-sorting tests, and golden fixtures in `tests/fixtures/`.
+sorting/deduplication tests, and golden fixtures in `tests/fixtures/`.
 
 Every `.bib` fixture has a matching `.bib.expected` file. `scan_*` and
 `parse_*` fixtures verify lossless source reconstruction and AST invariants.

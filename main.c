@@ -7,6 +7,7 @@
 #include "bib_tokenize.c"
 #include "bib_parse.c"
 #include "bib_format.c"
+#include "bib_dedup.c"
 #include "bib_validate.c"
 #include "bib_io.c"
 
@@ -190,6 +191,7 @@ main(int argc, char **argv) {
     BibAst ast = {0};
     String formatted = {0};
     BibFormatError diagnostic = {0};
+    BibDedupDiagnostic dedup_diagnostic = {0};
     BibFieldOrder order = {0};
     BibFieldOrder entry_order = {0};
     bool success;
@@ -298,9 +300,27 @@ main(int argc, char **argv) {
         fatal(EXIT_FAILURE);
     }
 
-    if (!bib_format_document_ordered(&document, &scan, &ast, &order,
-                                     &entry_order, &formatted, &diagnostic)) {
-        if (diagnostic.message) {
+    if (!bib_format_document_dedup(&document, &scan, &ast, &order,
+                                   &entry_order, &formatted, &diagnostic,
+                                   &dedup_diagnostic)) {
+        if (dedup_diagnostic.message) {
+            String message = {0};
+
+            str_append(&message, dedup_diagnostic.message,
+                       strlen32(dedup_diagnostic.message));
+            if (dedup_diagnostic.field.end > dedup_diagnostic.field.start) {
+                STR_APPEND(&message, ": ");
+                str_append(&message,
+                           document.source + dedup_diagnostic.field.start,
+                           dedup_diagnostic.field.end
+                           - dedup_diagnostic.field.start);
+            }
+            str_append_byte(&message, 0);
+            bib_print_source_error(&document, dedup_diagnostic.offset,
+                                   message.data, options.input_path,
+                                   dedup_diagnostic.key);
+            str_free(&message);
+        } else if (diagnostic.message) {
             bib_print_source_error(&document, diagnostic.offset,
                                    diagnostic.message, options.input_path,
                                    (BibSpan){0});

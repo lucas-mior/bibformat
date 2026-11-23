@@ -485,4 +485,131 @@ cmp tests/fixtures/format_comment_url.bib.expected \
     "$tmpdir/comment-url.out"
 "$program" --check "$tmpdir/comment-url.out"
 
+# Duplicates are merged across special entries and fixed comment boundaries.
+cat > "$tmpdir/duplicates.bib" <<'EOF'
+@article{SharedKey,
+  TITLE = {A Study},
+  year = {2025},
+}
+% fixed boundary
+@string{abbrev = {example}}
+@article{sharedkey,
+  title = "a study",
+  AUTHOR = {Somebody},
+  note = {Additional information},
+}
+@article{SHAREDKEY,
+  author = {SOMEBODY},
+  doi = {10.1234/example},
+}
+EOF
+"$program" "$tmpdir/duplicates.bib" > "$tmpdir/deduplicated.bib"
+if [ "$(grep -ci '^@article{sharedkey' "$tmpdir/deduplicated.bib")" != 1 ]; then
+    echo 'Duplicate citation keys were not collapsed' >&2
+    exit 1
+fi
+for field in title year author note doi; do
+    if ! grep -q "^  $field = " "$tmpdir/deduplicated.bib"; then
+        echo "Deduplication lost the $field field" >&2
+        exit 1
+    fi
+done
+grep -q '^% fixed boundary' "$tmpdir/deduplicated.bib"
+grep -q '^@string{' "$tmpdir/deduplicated.bib"
+"$program" --check "$tmpdir/deduplicated.bib"
+if "$program" --check "$tmpdir/duplicates.bib" > /dev/null 2>&1; then
+    echo 'Unmerged duplicate citations passed --check' >&2
+    exit 1
+else
+    code=$?
+    if [ "$code" != 1 ]; then
+        echo 'Unmerged duplicate citations returned the wrong check status' >&2
+        exit 1
+    fi
+fi
+
+# Comments from removed entries and fields with internal comments survive.
+cat > "$tmpdir/duplicate-comments.bib" <<'EOF'
+@book{Commented, title={Book}}
+@book{commented,
+  % comment carried from removed entry
+  title={BOOK}, % comment on shared field
+  extra = % comment between field name and value
+    {Extra},
+  % trailing comment
+}
+EOF
+"$program" "$tmpdir/duplicate-comments.bib" \
+    > "$tmpdir/dedup-comments.out"
+for comment in 'comment carried' 'comment on shared' \
+        'comment between' 'trailing comment'; do
+    if ! grep -q "$comment" "$tmpdir/dedup-comments.out"; then
+        echo "Deduplication lost a comment: $comment" >&2
+        exit 1
+    fi
+done
+"$program" --check "$tmpdir/dedup-comments.out"
+
+# An empty first occurrence may acquire all its fields from later entries.
+printf '@book{Empty}\n@BOOK{empty, title={Filled}}\n' \
+    > "$tmpdir/duplicate-empty.bib"
+"$program" "$tmpdir/duplicate-empty.bib" > "$tmpdir/duplicate-empty.out"
+grep -q '^  title = {Filled},' "$tmpdir/duplicate-empty.out"
+"$program" --check "$tmpdir/duplicate-empty.out"
+
+# Field disagreements and incompatible entry types must not write any output.
+cat > "$tmpdir/duplicate-conflict.bib" <<'EOF'
+@article{Conflicted, title={First}}
+@article{conflicted, title={Different}}
+EOF
+cp "$tmpdir/duplicate-conflict.bib" "$tmpdir/duplicate-conflict.original"
+if "$program" -o "$tmpdir/conflict-output.bib" \
+        "$tmpdir/duplicate-conflict.bib" > "$tmpdir/conflict.stdout" \
+        2> "$tmpdir/conflict.stderr"; then
+    echo 'Conflicting duplicate fields were accepted' >&2
+    exit 1
+fi
+if [ -e "$tmpdir/conflict-output.bib" ] || [ -s "$tmpdir/conflict.stdout" ]; then
+    echo 'Conflicting duplicates produced output' >&2
+    exit 1
+fi
+grep -q "citation 'conflicted': Conflicting duplicate field: title" \
+    "$tmpdir/conflict.stderr"
+if "$program" -i "$tmpdir/duplicate-conflict.bib" > /dev/null 2>&1; then
+    echo 'Conflicting duplicate fields were written in place' >&2
+    exit 1
+fi
+cmp "$tmpdir/duplicate-conflict.original" "$tmpdir/duplicate-conflict.bib"
+if "$program" --check "$tmpdir/duplicate-conflict.bib" \
+        > /dev/null 2>&1; then
+    echo 'Conflicting duplicates passed --check' >&2
+    exit 1
+else
+    code=$?
+    if [ "$code" != 2 ]; then
+        echo 'Conflicting duplicates returned the wrong check status' >&2
+        exit 1
+    fi
+fi
+printf '@article{X}\n@book{x}\n' > "$tmpdir/duplicate-types.bib"
+if "$program" "$tmpdir/duplicate-types.bib" \
+        > "$tmpdir/types.stdout" 2> "$tmpdir/types.stderr"; then
+    echo 'Conflicting duplicate entry types were accepted' >&2
+    exit 1
+fi
+grep -q 'Conflicting entry types' "$tmpdir/types.stderr"
+
+# A conflict introduced by a third duplicate must be detected as well.
+cat > "$tmpdir/duplicate-triple.bib" <<'EOF'
+@book{Three, title={Shared}}
+@book{three, note={First}}
+@book{THREE, note={Second}}
+EOF
+if "$program" "$tmpdir/duplicate-triple.bib" \
+        > /dev/null 2> "$tmpdir/triple.stderr"; then
+    echo 'Third-occurrence field conflict was accepted' >&2
+    exit 1
+fi
+grep -q 'Conflicting duplicate field: note' "$tmpdir/triple.stderr"
+
 printf 'CLI tests passed.\n'
