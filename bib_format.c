@@ -394,52 +394,56 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
         str_clear(output);
         return false;
     }
-    // Normalize whitespace after all sections have been written.
-    int32 written = 0;
-    int32 line_start = 0;
-    int32 newlines = 0;
 
-    for (int32 i = 0; i < output->len; i += 1) {
-        char ch = output->data[i];
-        bool crlf = ch == '\r' && i + 1 < output->len
-            && output->data[i + 1] == '\n';
+    {
+        // Normalize whitespace after all sections have been written.
+        int32 written = 0;
+        int32 line_start = 0;
+        int32 newlines = 0;
 
-        if (ch == '\n' || crlf
-                || (ch == '\0' && i == output->len - 1)) {
-            while (written > line_start
-                    && (output->data[written - 1] == ' '
-                        || output->data[written - 1] == '\t')) {
-                written -= 1;
-            }
-            if (written > line_start) {
-                newlines = 0;
-            }
-            if (ch == '\0' || newlines < 2) {
+        for (int32 i = 0; i < output->len; i += 1) {
+            char ch = output->data[i];
+            bool crlf = ch == '\r' && i + 1 < output->len
+                && output->data[i + 1] == '\n';
+
+            if (ch == '\n' || crlf
+                    || (ch == '\0' && i == output->len - 1)) {
+                while (written > line_start
+                        && (output->data[written - 1] == ' '
+                            || output->data[written - 1] == '\t')) {
+                    written -= 1;
+                }
+                if (written > line_start) {
+                    newlines = 0;
+                }
+                if (ch == '\0' || newlines < 2) {
+                    output->data[written] = ch;
+                    written += 1;
+                    if (crlf) {
+                        output->data[written] = '\n';
+                        written += 1;
+                    }
+                    newlines += 1;
+                }
+                if (crlf) {
+                    i += 1;
+                }
+                line_start = written;
+            } else {
                 output->data[written] = ch;
                 written += 1;
-                if (crlf) {
-                    output->data[written] = '\n';
-                    written += 1;
-                }
-                newlines += 1;
             }
-            if (crlf) {
-                i += 1;
-            }
-            line_start = written;
-        } else {
-            output->data[written] = ch;
-            written += 1;
+        }
+        while (written > line_start
+                && (output->data[written - 1] == ' '
+                    || output->data[written - 1] == '\t')) {
+            written -= 1;
+        }
+        if (output->data) {
+            str_set(output, output->data, written);
         }
     }
-    while (written > line_start
-            && (output->data[written - 1] == ' '
-                || output->data[written - 1] == '\t')) {
-        written -= 1;
-    }
-    if (output->data) {
-        str_set(output, output->data, written);
-    }
+
     return true;
 }
 
