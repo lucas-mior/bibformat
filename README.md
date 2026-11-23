@@ -35,11 +35,26 @@ expanded. Ordinary parenthesized entries are normalized to braces.
 
 Long braced and quoted values wrap at whitespace boundaries up to 80 UTF-8
 display columns. Short values stay on one line with their original internal
-spaces. Longer values use an opening `{` on the assignment line, indented
-continuation lines, and a closing `},` on its own line. Existing paragraph
-breaks are retained. Explicit double spaces within a paragraph are retained
-when they fit on the same output line. Long `#` concatenations can also wrap at
-their separators.
+spaces. For a long field, the line ends with `=`, and the value begins on the
+next line (four-space indent). Continuation lines align after the opening
+braces; the final word and closing braces stay together on the same line.
+For example:
+
+```bibtex
+  title               =
+    {{Part-Load Performance Analysis of a Modular Biomass Boiler With a Combined
+      Heat and Power Industrial Rankine Cycle and Supplementary sCO$_2$ Brayton
+      Cycle}},
+```
+
+This layout introduces no new whitespace immediately inside the value braces,
+including capitalization-protecting `{{...}}` groups. The closing braces and
+trailing comma count toward the line limit. Existing paragraph breaks are
+retained. Explicit double spaces within a paragraph are retained when they
+fit on the same output line. Long `#` concatenations can wrap at separators
+without adding whitespace immediately inside a braced part. `@preamble`
+expressions have no assignment sign, so they wrap after the preamble header
+instead.
 
 Ordinary braced text can wrap at whitespace without losing its braces.
 Whole-field capitalization protection, such as `title = {{Long Title ...}}`,

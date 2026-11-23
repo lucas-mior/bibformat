@@ -51,6 +51,11 @@ bib_gap_has_comment(BibDocument *document, int32 start, int32 end) {
 static bool
 bib_write_field(String *output, BibDocument *document, BibField *field,
                 BibFormatError *diagnostic) {
+    String preview = {0};
+    BibFormatError preview_diagnostic = {0};
+    int32 value_column;
+    bool fits;
+    bool single_line;
     int32 name_len = field->name.end - field->name.start;
     int32 spaces = BIB_FIELD_EQUALS_COLUMN - 2 - name_len;
     bool escape_percent = !bib_escape_is_url(document, field->name);
@@ -80,12 +85,31 @@ bib_write_field(String *output, BibDocument *document, BibField *field,
     for (int32 i = 0; i < spaces; i += 1) {
         str_append_byte(output, ' ');
     }
-    str_append(output, "= ", 2);
-    if (!bib_wrap_value(output, document, &field->value,
-                        2 + name_len + spaces + 2, 1,
-                        escape_percent, diagnostic)) {
-        return false;
+    value_column = 2 + name_len + spaces + 2;
+    fits = bib_wrap_value(&preview, document, &field->value,
+                          value_column, 1, escape_percent, false,
+                          &preview_diagnostic);
+    single_line = fits;
+
+    for (int32 i = 0; i < preview.len; i += 1) {
+        if (preview.data[i] == '\n') {
+            single_line = false;
+            break;
+        }
     }
+
+    if (single_line) {
+        str_append(output, "= ", 2);
+        str_append(output, preview.data, preview.len);
+    } else {
+        str_append(output, "=\n    ", 6);
+        if (!bib_wrap_value(output, document, &field->value,
+                            4, 1, escape_percent, true, diagnostic)) {
+            str_free(&preview);
+            return false;
+        }
+    }
+    str_free(&preview);
     str_append_byte(output, ',');
     return true;
 }
@@ -194,7 +218,7 @@ bib_write_special(String *output, BibDocument *document,
     } else {
         if (!bib_wrap_value(output, document, &entry->special_value,
                             2 + section->type.end - section->type.start,
-                            1, false, diagnostic)) {
+                            1, false, false, diagnostic)) {
             return false;
         }
     }

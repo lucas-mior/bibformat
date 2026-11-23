@@ -8,10 +8,9 @@
   year                = {2021},
   title               = {Last study},
   author              = {Zebra},
-  annotation          = {
-  A simulation at 60\% load was performed to analyze energy generation under
-  varied conditions and operating temperatures.
-  },
+  annotation          =
+    {A simulation at 60\% load was performed to analyze energy generation under
+     varied conditions and operating temperatures.},
 }
 @article{a2025,
   year                = {2025},

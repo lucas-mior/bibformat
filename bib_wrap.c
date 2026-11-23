@@ -156,7 +156,8 @@ bib_wrap_indent(String *output) {
 
 static bool
 bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
-                 int32 *column, int32 suffix, BibFormatError *diagnostic) {
+                 int32 *column, int32 suffix, bool force_multiline,
+                 BibFormatError *diagnostic) {
     BibSpan content = part->range;
     BibWord *words = NULL;
     char *source = document->source;
@@ -165,11 +166,12 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
     int32 newline_count = 0;
     int32 width = 2;
     int32 layers = 0;
-    int32 indent = BIB_WRAP_INDENT;
     bool has_paragraph = false;
     bool can_inline = true;
     bool plain = true;
     int32 current;
+    int32 brace_count;
+    int32 indent;
 
     if (part->kind == BIB_VALUE_BARE) {
         int32 length = content.end - content.start;
@@ -189,7 +191,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             break;
         }
     }
-    if (plain) {
+    if (plain && !force_multiline) {
         int32 raw_width = utf8_width(source + content.start,
                                      content.end - content.start);
 
@@ -225,7 +227,6 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         layers += 1;
     }
     width += 2*layers;
-    indent += 2*layers;
     pos = content.start;
     while (pos < content.end) {
         BibWord word = {0};
@@ -268,7 +269,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             has_paragraph = true;
         }
     }
-    if (can_inline && !has_paragraph
+    if (!force_multiline && can_inline && !has_paragraph
             && *column + width + suffix <= BIB_WRAP_WIDTH) {
         for (int32 j = 0; j <= layers; j += 1) {
             str_append_byte(output, '{');
@@ -288,22 +289,36 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         ARRAY_FREE(words);
         return true;
     }
-    if (*column + layers + 1 > BIB_WRAP_WIDTH) {
+    brace_count = layers + 1;
+    if (!force_multiline && ARRAY_LEN(words) > 0) {
+        int32 first_width = 0;
+        int32 end_width = ARRAY_LEN(words) == 1 ? brace_count + suffix : 0;
+
+        if (bib_wrap_word_width(document, &words[0], &first_width)
+                && *column + brace_count + first_width + end_width
+                   > BIB_WRAP_WIDTH) {
+            str_append_byte(output, '\n');
+            bib_wrap_indent(output);
+            *column = BIB_WRAP_INDENT;
+        }
+    }
+    indent = BIB_WRAP_INDENT + brace_count;
+    if (force_multiline) {
+        indent = *column + brace_count;
+    }
+    if (*column + brace_count > BIB_WRAP_WIDTH) {
         ARRAY_FREE(words);
         return bib_wrap_fail(diagnostic, part->range.start,
                              "BibTeX field prefix exceeds 80 columns");
     }
-    for (int32 j = 0; j <= layers; j += 1) {
+    for (int32 j = 0; j < brace_count; j += 1) {
         str_append_byte(output, '{');
     }
-    str_append_byte(output, '\n');
-    for (int32 j = 0; j < indent; j += 1) {
-        str_append_byte(output, ' ');
-    }
-    current = indent;
+    current = *column + brace_count;
     for (int32 i = 0; i < ARRAY_LEN(words); i += 1) {
         int32 word_width;
-        int32 spaces = current == indent ? 0 : words[i].space_before;
+        int32 spaces = i == 0 || current == indent ? 0 : words[i].space_before;
+        int32 reserve = i + 1 == ARRAY_LEN(words) ? brace_count + suffix : 0;
 
         if (!bib_wrap_word_width(document, &words[i], &word_width)) {
             int32 offset = words[i].range.start;
@@ -312,7 +327,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             return bib_wrap_fail(diagnostic, offset,
                                  "Cannot wrap a multiline protected TeX group");
         }
-        if (word_width + indent > BIB_WRAP_WIDTH) {
+        if (word_width + indent + reserve > BIB_WRAP_WIDTH) {
             int32 offset = words[i].range.start;
 
             ARRAY_FREE(words);
@@ -326,7 +341,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             }
             current = indent;
             spaces = 0;
-        } else if (current + spaces + word_width > BIB_WRAP_WIDTH) {
+        } else if (current + spaces + word_width + reserve > BIB_WRAP_WIDTH) {
             str_append_byte(output, '\n');
             for (int32 j = 0; j < indent; j += 1) {
                 str_append_byte(output, ' ');
@@ -340,14 +355,10 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         bib_wrap_write_word(output, document, &words[i]);
         current += spaces + word_width;
     }
-    if (ARRAY_LEN(words) > 0) {
-        str_append_byte(output, '\n');
-    }
-    bib_wrap_indent(output);
-    for (int32 j = 0; j <= layers; j += 1) {
+    for (int32 j = 0; j < brace_count; j += 1) {
         str_append_byte(output, '}');
     }
-    *column = BIB_WRAP_INDENT + layers + 1;
+    *column = current + brace_count;
     ARRAY_FREE(words);
     return true;
 }
@@ -355,7 +366,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
 static bool
 bib_wrap_value(String *output, BibDocument *document, BibValue *value,
                int32 column, int32 suffix, bool escape_percent,
-               BibFormatError *diagnostic) {
+               bool force_multiline, BibFormatError *diagnostic) {
     for (int32 i = 0; i < ARRAY_LEN(value->parts); i += 1) {
         BibValuePart *part = &value->parts[i];
         BibValuePart safe_part = *part;
@@ -374,10 +385,14 @@ bib_wrap_value(String *output, BibDocument *document, BibValue *value,
             BibFormatError ignored = {0};
             int32 peek_column = column + 3;
             bool fits = bib_wrap_literal(&lookahead, &safe_document, &safe_part,
-                                         &peek_column, next_suffix, &ignored);
+                                         &peek_column, next_suffix, false,
+                                         &ignored);
+
+            bool same_line = fits && lookahead.len > 0
+                             && lookahead.data[0] != '\n';
 
             str_free(&lookahead);
-            if (fits && column + 3 <= BIB_WRAP_WIDTH) {
+            if (same_line && column + 3 <= BIB_WRAP_WIDTH) {
                 str_append(output, " # ", 3);
                 column += 3;
             } else {
@@ -387,7 +402,8 @@ bib_wrap_value(String *output, BibDocument *document, BibValue *value,
             }
         }
         if (!bib_wrap_literal(output, &safe_document, &safe_part,
-                              &column, next_suffix, diagnostic)) {
+                              &column, next_suffix, force_multiline && i == 0,
+                              diagnostic)) {
             if (escaped.data && diagnostic && diagnostic->message) {
                 int32 original = bib_escape_source_offset(document, part,
                                                           &escaped,
@@ -420,13 +436,13 @@ main(void) {
     part.kind = BIB_VALUE_BRACED;
     part.range = (BibSpan){0, SIZEOF(input) - 1};
     ARRAY_PUSH(value.parts, part);
-    ASSERT(bib_wrap_value(&output, &document, &value, 24, 1, false,
+    ASSERT(bib_wrap_value(&output, &document, &value, 24, 1, false, false,
                           &diagnostic));
     ASSERT_EQ(output.len, SIZEOF(expected) - 1);
     ASSERT(memcmp64(output.data, expected, output.len) == 0);
     ASSERT(!bib_escape_is_url(&document, (BibSpan){1, 6}));
     str_clear(&output);
-    ASSERT(bib_wrap_value(&output, &document, &value, 24, 1, false,
+    ASSERT(bib_wrap_value(&output, &document, &value, 24, 1, false, false,
                           &diagnostic));
     ASSERT_EQ(output.len, SIZEOF(expected) - 1);
     str_free(&output);

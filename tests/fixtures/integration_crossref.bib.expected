@@ -3,9 +3,8 @@
 }
 
 @inproceedings{zzz_child,
-  title               = {
-  Using an existing power plant for a supplementary energy cycle
-  },
+  title               =
+    {Using an existing power plant for a supplementary energy cycle},
   booktitle           = venue,
   crossref            = {aaa_parent},
 }
