@@ -255,6 +255,7 @@ bib_parse_document(BibDocument *document, BibScan *scan, BibAst *ast) {
     }
     ast->message = NULL;
     ast->error_offset = -1;
+    ast->error_key = (BibSpan){0};
     parser.document = document;
     parser.ast = ast;
 
@@ -279,6 +280,9 @@ bib_parse_document(BibDocument *document, BibScan *scan, BibAst *ast) {
         }
         ARRAY_PUSH(ast->entries, entry);
         if (!success) {
+            if (section->kind == BIB_SECTION_ENTRY) {
+                ast->error_key = entry.key;
+            }
             return false;
         }
     }
@@ -302,6 +306,7 @@ bib_ast_free(BibAst *ast) {
     ARRAY_FREE(ast->entries);
     ast->message = NULL;
     ast->error_offset = -1;
+    ast->error_key = (BibSpan){0};
     return;
 }
 

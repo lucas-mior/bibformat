@@ -28,6 +28,22 @@ entries, `@string`, `@preamble`, and `@comment`. The parser records citation
 keys, fields, and braced, quoted, or bare value parts, including `#`
 concatenations, as original byte ranges.
 
+### Syntax diagnostics
+
+Malformed entries report the input filename, 1-based line and column, and
+citation key when one can be identified. For example:
+
+```text
+references.bib:23:3: citation 'smith2026': Expected ',' after field value
+```
+
+Errors include missing separators and assignments, unmatched or unclosed
+braces, unterminated quotations, and malformed entry headers. The scanner
+locates the opening delimiter when an entry or quoted value is left open;
+other errors point to the unexpected token. Special entries such as
+`@string` and `@preamble` report a location without inventing a citation key.
+No output file is written when syntax validation fails.
+
 The formatter uses two-space field indentation, exactly one space on each
 side of `=`, lowercase entry types and field names, braced string literals,
 and trailing commas. `#` concatenations preserve their component values;

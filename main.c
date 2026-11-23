@@ -147,10 +147,16 @@ bib_write_stdout(String *output) {
 
 static void
 bib_print_source_error(BibDocument *document, int32 offset,
-                       char *message, char *filename) {
+                       char *message, char *filename, BibSpan key) {
     int32 line = 1;
     int32 column = 1;
 
+    if (offset < 0) {
+        offset = 0;
+    }
+    if (offset > document->source_len) {
+        offset = document->source_len;
+    }
     for (int32 i = 0; i < offset; i += 1) {
         if (document->source[i] == '\n') {
             line += 1;
@@ -159,7 +165,14 @@ bib_print_source_error(BibDocument *document, int32 offset,
             column += 1;
         }
     }
-    error2("%s:%d:%d: %s\n", filename, line, column, message);
+    if (key.end > key.start && key.start >= 0
+            && key.end <= document->source_len) {
+        error2("%s:%d:%d: citation '%.*s': %s\n",
+               filename, line, column, key.end - key.start,
+               document->source + key.start, message);
+    } else {
+        error2("%s:%d:%d: %s\n", filename, line, column, message);
+    }
     return;
 }
 
@@ -242,7 +255,7 @@ main(int argc, char **argv) {
 
     if (!bib_scan_document(&document, &scan)) {
         bib_print_source_error(&document, scan.error_offset, scan.message,
-                               options.input_path);
+                               options.input_path, scan.error_key);
         bib_scan_free(&scan);
         bib_field_order_free(&order);
         bib_field_order_free(&entry_order);
@@ -256,7 +269,7 @@ main(int argc, char **argv) {
 
     if (!bib_parse_document(&document, &scan, &ast)) {
         bib_print_source_error(&document, ast.error_offset, ast.message,
-                               options.input_path);
+                               options.input_path, ast.error_key);
         bib_ast_free(&ast);
         bib_scan_free(&scan);
         bib_field_order_free(&order);
@@ -273,7 +286,8 @@ main(int argc, char **argv) {
                                      &entry_order, &formatted, &diagnostic)) {
         if (diagnostic.message) {
             bib_print_source_error(&document, diagnostic.offset,
-                                   diagnostic.message, options.input_path);
+                                   diagnostic.message, options.input_path,
+                                   (BibSpan){0});
         } else {
             error("Could not format bibliography.\n");
         }

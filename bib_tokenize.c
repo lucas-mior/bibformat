@@ -94,14 +94,56 @@ bib_scan_header(BibDocument *document, int32 start,
 }
 
 static bool
+bib_scan_line_start(char *source, int32 pos) {
+    while (pos > 0 && source[pos - 1] != '\n') {
+        pos -= 1;
+        if (source[pos] != ' ' && source[pos] != '\t'
+                && source[pos] != '\r') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static int32
+bib_scan_header_error_offset(BibDocument *document, int32 start) {
+    char *source = document->source;
+    int32 pos = start + 1;
+
+    while (pos < document->source_len) {
+        char ch = source[pos];
+
+        if (!bib_is_letter(ch) && !(ch >= '0' && ch <= '9')
+                && ch != '_' && ch != '-') {
+            break;
+        }
+        pos += 1;
+    }
+    while (pos < document->source_len) {
+        char ch = source[pos];
+
+        if (ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n') {
+            break;
+        }
+        pos += 1;
+    }
+    return pos;
+}
+
+static bool
 bib_scan_entry(BibDocument *document, BibScan *scan,
                BibSection *section, int32 body_start) {
     char *source = document->source;
     int32 len = document->source_len;
-    int32 depth = section->opener == '{' ? 1 : 0;
+    int32 *braces = NULL;
     int32 quote_depth = 0;
+    int32 quote_start = -1;
+    int32 quote_brace_start = -1;
     bool quoted = false;
 
+    if (section->opener == '{') {
+        ARRAY_PUSH(braces, body_start - 1);
+    }
     for (int32 i = body_start; i < len; i += 1) {
         char ch = source[i];
 
@@ -114,6 +156,7 @@ bib_scan_entry(BibDocument *document, BibScan *scan,
         if (quoted) {
             if (ch == '{') {
                 quote_depth += 1;
+                quote_brace_start = i;
             } else if (ch == '}' && quote_depth > 0) {
                 quote_depth -= 1;
             } else if (ch == '"' && quote_depth == 0) {
@@ -122,35 +165,93 @@ bib_scan_entry(BibDocument *document, BibScan *scan,
             continue;
         }
         if (ch == '"' && section->kind != BIB_SECTION_AT_COMMENT
-                && depth == (section->opener == '{' ? 1 : 0)) {
+                && ARRAY_LEN(braces)
+                   == (section->opener == '{' ? 1 : 0)) {
             quoted = true;
+            quote_start = i;
             continue;
         }
         if (ch == '{') {
-            depth += 1;
+            ARRAY_PUSH(braces, i);
         } else if (ch == '}') {
-            if (depth == 0) {
+            if (ARRAY_LEN(braces) == 0) {
                 scan->message = "Unexpected closing brace in BibTeX entry";
                 scan->error_offset = i;
-                return false;
+                goto failure;
             }
-            depth -= 1;
-            if (section->opener == '{' && depth == 0) {
+            ARRAY_SET_COUNT(braces, ARRAY_LEN(braces) - 1);
+            if (section->opener == '{' && ARRAY_LEN(braces) == 0) {
                 section->body.end = i;
                 section->range.end = i + 1;
-                return true;
+                goto complete;
             }
-        } else if (ch == ')' && section->opener == '(' && depth == 0) {
+        } else if (ch == ')' && section->opener == '('
+                   && ARRAY_LEN(braces) == 0) {
             section->body.end = i;
             section->range.end = i + 1;
-            return true;
+            goto complete;
         }
     }
+    if (quoted) {
+        scan->message = "Unterminated quoted BibTeX value";
+        scan->error_offset = quote_depth > 0 ? quote_brace_start : quote_start;
+    } else {
+        scan->message = ARRAY_LEN(braces)
+                        > (section->opener == '{' ? 1 : 0)
+                        ? "Unterminated braced BibTeX value"
+                        : "Unterminated BibTeX entry";
+        scan->error_offset = ARRAY_LEN(braces) > 0
+                             ? braces[ARRAY_LEN(braces) - 1]
+                             : body_start - 1;
+    }
+failure:
+    if (section->kind == BIB_SECTION_ENTRY) {
+        int32 pos = section->body.start;
 
-    scan->message = quoted ? "Unterminated quoted BibTeX value"
-                           : "Unterminated BibTeX entry";
-    scan->error_offset = section->range.start;
+        while (pos < len) {
+            if (source[pos] == ' ' || source[pos] == '\t'
+                    || source[pos] == '\r' || source[pos] == '\n') {
+                pos += 1;
+            } else if (source[pos] == '%') {
+                while (pos < len && source[pos] != '\n') {
+                    pos += 1;
+                }
+            } else {
+                break;
+            }
+        }
+        scan->error_key.start = pos;
+        while (pos < len) {
+            char ch = source[pos];
+
+            if (ch == ',' || ch == '{' || ch == '}' || ch == '"'
+                    || ch == '(' || ch == ')' || ch == '=' || ch == '#'
+                    || ch == '%' || ch == ' ' || ch == '\t'
+                    || ch == '\r' || ch == '\n') {
+                break;
+            }
+            pos += 1;
+        }
+        scan->error_key.end = pos;
+    }
+    ARRAY_FREE(braces);
     return false;
+complete:
+    for (int32 i = section->range.end; i < len; i += 1) {
+        char ch = source[i];
+
+        if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') {
+            continue;
+        }
+        if (ch == '}') {
+            scan->message = "Unexpected closing brace after BibTeX entry";
+            scan->error_offset = i;
+            goto failure;
+        }
+        break;
+    }
+    ARRAY_FREE(braces);
+    return true;
 }
 
 bool
@@ -169,6 +270,7 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
     }
     scan->message = NULL;
     scan->error_offset = -1;
+    scan->error_key = (BibSpan){0};
     source = document->source;
     len = document->source_len;
 
@@ -200,6 +302,22 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
                 text_start = pos;
                 continue;
             }
+            if (bib_scan_line_start(source, pos)
+                    && pos + 1 < len
+                    && (bib_is_letter(source[pos + 1])
+                        || source[pos + 1] == '{'
+                        || source[pos + 1] == '(')) {
+                if (bib_is_letter(source[pos + 1])) {
+                    scan->message =
+                        "Expected '{' or '(' after BibTeX entry type";
+                    scan->error_offset =
+                        bib_scan_header_error_offset(document, pos);
+                } else {
+                    scan->message = "Expected entry type after '@'";
+                    scan->error_offset = pos + 1;
+                }
+                return false;
+            }
         }
         pos += 1;
     }
@@ -215,6 +333,7 @@ bib_scan_free(BibScan *scan) {
     ARRAY_FREE(scan->sections);
     scan->message = NULL;
     scan->error_offset = -1;
+    scan->error_key = (BibSpan){0};
     return;
 }
 

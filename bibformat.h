@@ -39,6 +39,7 @@ typedef struct BibScan {
     BibSection *sections;
     char *message;
     int32 error_offset;
+    BibSpan error_key;
 } BibScan;
 
 enum BibValueKind {
@@ -74,6 +75,7 @@ typedef struct BibAst {
     BibEntry *entries;
     char *message;
     int32 error_offset;
+    BibSpan error_key;
 } BibAst;
 
 typedef struct BibFormatError {

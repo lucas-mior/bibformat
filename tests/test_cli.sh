@@ -118,6 +118,94 @@ if [ -s "$tmpdir/invalid.stdout" ]; then
     exit 1
 fi
 
+# Syntax diagnostics include a source location and the citation when known.
+expect_syntax_diagnostic() {
+    name=$1
+    expected=$2
+    if "$program" "$tmpdir/$name" > "$tmpdir/syntax.stdout" \
+            2> "$tmpdir/syntax.stderr"; then
+        echo "Malformed bibliography accepted: $name" >&2
+        exit 1
+    fi
+    if [ -s "$tmpdir/syntax.stdout" ]; then
+        echo "Malformed bibliography produced output: $name" >&2
+        exit 1
+    fi
+    if ! grep -Fq "$tmpdir/$name$expected" "$tmpdir/syntax.stderr"; then
+        echo "Unexpected syntax diagnostic for: $name" >&2
+        cat "$tmpdir/syntax.stderr" >&2
+        exit 1
+    fi
+}
+
+cat > "$tmpdir/missing-field-comma.bib" <<'EOF'
+@article{alpha,
+  title = {Hello}
+  year = {2026},
+}
+EOF
+expect_syntax_diagnostic missing-field-comma.bib \
+    ":3:3: citation 'alpha': Expected ',' after field value"
+
+cat > "$tmpdir/missing-key-comma.bib" <<'EOF'
+@book{beta title={Hello}}
+EOF
+expect_syntax_diagnostic missing-key-comma.bib \
+    ":1:12: citation 'beta': Expected ',' after citation key"
+
+cat > "$tmpdir/extra-brace.bib" <<'EOF'
+@book{gamma, title={Hello}}}
+EOF
+expect_syntax_diagnostic extra-brace.bib \
+    ":1:28: citation 'gamma': Unexpected closing brace after BibTeX entry"
+
+cat > "$tmpdir/parenthesis-brace.bib" <<'EOF'
+@misc(delta, title={Hello}})
+EOF
+expect_syntax_diagnostic parenthesis-brace.bib \
+    ":1:27: citation 'delta': Unexpected closing brace in BibTeX entry"
+
+cat > "$tmpdir/missing-entry-brace.bib" <<'EOF'
+@article{epsilon, title={Hello}
+EOF
+expect_syntax_diagnostic missing-entry-brace.bib \
+    ":1:9: citation 'epsilon': Unterminated BibTeX entry"
+
+cat > "$tmpdir/missing-value-brace.bib" <<'EOF'
+@article{zeta, title={Hello
+EOF
+expect_syntax_diagnostic missing-value-brace.bib \
+    ":1:22: citation 'zeta': Unterminated braced BibTeX value"
+
+cat > "$tmpdir/missing-quote.bib" <<'EOF'
+@article{eta,
+  title = "Hello
+EOF
+expect_syntax_diagnostic missing-quote.bib \
+    ":2:11: citation 'eta': Unterminated quoted BibTeX value"
+
+cat > "$tmpdir/unmatched-quoted-brace.bib" <<'EOF'
+@article{theta, title="Hello } world"}
+EOF
+expect_syntax_diagnostic unmatched-quoted-brace.bib \
+    ":1:30: citation 'theta': Unmatched brace in quoted value"
+
+cat > "$tmpdir/broken-header.bib" <<'EOF'
+@article theta, title={Hello}
+EOF
+expect_syntax_diagnostic broken-header.bib \
+    ":1:10: Expected '{' or '(' after BibTeX entry type"
+
+cat > "$tmpdir/broken-special.bib" <<'EOF'
+@string{month jan}
+EOF
+expect_syntax_diagnostic broken-special.bib \
+    ":1:15: Expected '=' after field name"
+if grep -Fq "citation '" "$tmpdir/syntax.stderr"; then
+    echo 'Special entry incorrectly reported a citation key' >&2
+    exit 1
+fi
+
 for input in tests/fixtures/parse_invalid_*.bib; do
     name=$(basename "$input")
     diagnostic="$input.stderr.expected"
