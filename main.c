@@ -14,7 +14,10 @@
 static void
 bib_print_usage(void) {
     fmt_printf("Usage: bibformat [-i | --output FILE | --check] INPUT.bib\n"
+               "       bibformat extract-dois INPUT.bib\n"
                "       bibformat --help\n");
+    fmt_printf("\nCommands:\n"
+               "  extract-dois      Print DOI fields, one per line.\n");
     fmt_printf("\nOptions:\n"
                "  -i                 Change INPUT.bib in place.\n"
                "  -o, --output FILE  Write to FILE or stdout by default.\n"
@@ -70,8 +73,13 @@ bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
 static bool
 bib_parse_args(int32 argc, char **argv, BibOptions *options) {
     bool options_ended = false;
+    int32 start = 1;
 
-    for (int32 i = 1; i < argc; i += 1) {
+    if (argc > 1 && STREQUAL(argv[1], strlen32(argv[1]), "extract-dois")) {
+        options->extract_dois = true;
+        start += 1;
+    }
+    for (int32 i = start; i < argc; i += 1) {
         char *arg = argv[i];
         int32 arg_len = strlen32(arg);
 
@@ -155,6 +163,12 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
         error("Missing input .bib filename.\n");
         return false;
     }
+    if (options->extract_dois && (options->check_only || options->in_place
+                                 || options->output_path || options->field_order
+                                 || options->entry_order)) {
+        error("Command extract-dois cannot use formatting options.\n");
+        return false;
+    }
     if (options->check_only && (options->in_place
                                 || options->output_path != NULL)) {
         error("Option --check cannot be combined with -i or --output.\n");
@@ -231,6 +245,71 @@ bib_print_source_error(BibDocument *document, int32 offset,
         error2("%s:%d:%d: %s\n", filename, line, column, message);
     }
     return;
+}
+
+static bool
+bib_extract_dois(BibDocument *document, BibScan *scan, BibAst *ast,
+                 char *filename, String *output) {
+    String doi = {0};
+    bool success = true;
+
+    for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+        BibEntry *entry = &ast->entries[i];
+
+        if (scan->sections[entry->section_index].kind != BIB_SECTION_ENTRY) {
+            continue;
+        }
+        for (int32 j = 0; j < ARRAY_LEN(entry->fields); j += 1) {
+            BibField *field = &entry->fields[j];
+            BibValuePart *parts = field->value.parts;
+            int32 start = 0;
+            int32 end;
+
+            if (!striqual2(document->source + field->name.start,
+                           field->name.end - field->name.start, SL("doi"))) {
+                continue;
+            }
+            str_clear(&doi);
+            for (int32 k = 0; k < ARRAY_LEN(parts); k += 1) {
+                BibSpan range = parts[k].range;
+
+                if (parts[k].kind == BIB_VALUE_BARE) {
+                    bib_print_source_error(document, range.start,
+                                           "DOI requires literal value parts",
+                                           filename, entry->key);
+                    success = false;
+                    goto cleanup;
+                }
+                STR_APPEND(&doi, document->source + range.start + 1,
+                           range.end - range.start - 2);
+            }
+            end = doi.len;
+            while (start < end && bib_is_space(doi.data[start])) {
+                start += 1;
+            }
+            while (end > start && bib_is_space(doi.data[end - 1])) {
+                end -= 1;
+            }
+            if (start == end) {
+                continue;
+            }
+            for (int32 k = start; k < end; k += 1) {
+                if (doi.data[k] == '\n' || doi.data[k] == '\r') {
+                    bib_print_source_error(document, field->value.range.start,
+                                           "DOI contains a line break",
+                                           filename, entry->key);
+                    success = false;
+                    goto cleanup;
+                }
+            }
+            STR_APPEND(output, doi.data + start, end - start);
+            str_append_byte(output, '\n');
+        }
+    }
+
+cleanup:
+    str_free(&doi);
+    return success;
 }
 
 int
@@ -348,6 +427,15 @@ main(int argc, char **argv) {
         fatal(EXIT_FAILURE);
     }
 
+    if (options.extract_dois) {
+        success = bib_extract_dois(&document, &scan, &ast, options.input_path,
+                                   &formatted);
+        if (success) {
+            success = bib_write_stdout(&formatted);
+        }
+        goto cleanup;
+    }
+
     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
         if (scan.sections[i].kind == BIB_SECTION_ENTRY) {
             entry_count += 1;
@@ -410,6 +498,7 @@ main(int argc, char **argv) {
     } else {
         success = bib_write_stdout(&formatted);
     }
+cleanup:
     str_free(&formatted);
     bib_field_order_free(&order);
     bib_field_order_free(&entry_order);

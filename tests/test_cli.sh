@@ -51,6 +51,69 @@ grep -q 'Usage: bibformat' "$tmpdir/help.txt"
 grep -q -- '-s, --sort-by' "$tmpdir/help.txt"
 grep -q -- '-f, --field-order' "$tmpdir/help.txt"
 
+grep -q 'extract-dois' "$tmpdir/help.txt"
+
+# DOI extraction preserves source order and skips comments and special entries.
+cat > "$tmpdir/dois.bib" <<'EOF'
+% doi = {10.0000/comment}
+@comment{doi = {10.0000/ignored}}
+@string{doi = "10.0000/macro"}
+@article{A, DOI = {10.1111/gcbb.12245}}
+@article{B,
+  doi = "10.1016/j.enpol.2012.10.046",
+  title = {doi = {10.0000/title}},
+}
+@article{C, doi = {10.1111/} # % separator comment
+  "j.1530-9290.2012.00474.x"}
+@article{D, doi = {  10.1111/gcbb.12245  }}
+@article{E, doi = {}}
+@article{F, title = {No DOI}}
+@article{G, doi = {10.0000/ABC%20DEF}}
+EOF
+cat > "$tmpdir/dois.expected" <<'EOF'
+10.1111/gcbb.12245
+10.1016/j.enpol.2012.10.046
+10.1111/j.1530-9290.2012.00474.x
+10.1111/gcbb.12245
+10.0000/ABC%20DEF
+EOF
+cp "$tmpdir/dois.bib" "$tmpdir/dois.original"
+"$program" extract-dois "$tmpdir/dois.bib" > "$tmpdir/dois.stdout" \
+    2> "$tmpdir/dois.stderr"
+cmp "$tmpdir/dois.expected" "$tmpdir/dois.stdout"
+cmp "$tmpdir/dois.original" "$tmpdir/dois.bib"
+test ! -s "$tmpdir/dois.stderr"
+"$program" extract-dois "$tmpdir/empty.bib" > "$tmpdir/dois.stdout"
+test ! -s "$tmpdir/dois.stdout"
+"$program" extract-dois "$tmpdir/input.bib" > "$tmpdir/dois.stdout"
+test ! -s "$tmpdir/dois.stdout"
+for option in -i --check -f -s; do
+    if "$program" extract-dois "$option" "$tmpdir/dois.bib" \
+            > /dev/null 2>&1; then
+        echo "DOI extraction accepted formatting option $option" >&2
+        exit 1
+    fi
+done
+if "$program" extract-dois -o "$tmpdir/dois.out" "$tmpdir/dois.bib" \
+        > /dev/null 2>&1; then
+    echo 'DOI extraction accepted an output file' >&2
+    exit 1
+fi
+test ! -e "$tmpdir/dois.out"
+cmp "$tmpdir/dois.original" "$tmpdir/dois.bib"
+for value in 'macro' '{10.0000/unclosed' '"10.0000/line
+break"'; do
+    printf '@article{A, doi={10.0000/valid}}\n@article{B, doi=%s}\n' \
+        "$value" > "$tmpdir/dois-invalid.bib"
+    if "$program" extract-dois "$tmpdir/dois-invalid.bib" \
+            > "$tmpdir/dois.stdout" 2> "$tmpdir/dois.stderr"; then
+        echo 'DOI extraction accepted an unsupported or malformed value' >&2
+        exit 1
+    fi
+    test ! -s "$tmpdir/dois.stdout"
+    test -s "$tmpdir/dois.stderr"
+done
+
 if "$program" > /dev/null 2>&1; then
     echo 'Missing input was accepted' >&2
     exit 1

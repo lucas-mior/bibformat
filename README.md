@@ -23,6 +23,7 @@ bibformat --sort-by year,author,key input.bib
 bibformat --sort-by none input.bib
 bibformat -s -f input.bib             # both standard orders
 bibformat --check input.bib            # do not write, check formatting status
+bibformat extract-dois input.bib     # DOI fields, one per line to stdout
 bibformat --help
 ```
 
@@ -30,6 +31,17 @@ The source-preserving scanner identifies top-level text and comments, regular
 entries, `@string`, `@preamble`, and `@comment`. The parser records citation
 keys, fields, and braced, quoted, or bare value parts, including `#`
 concatenations, as original byte ranges.
+
+### DOI extraction
+
+`bibformat extract-dois input.bib` prints nonempty `doi` fields from ordinary
+entries to stdout, one per line, in input order (including duplicates).
+Field names are case-insensitive. Braced and quoted literals and their `#`
+concatenations are supported. Surrounding whitespace is removed; DOI text
+and case are otherwise preserved. Bare value parts (including string macros)
+and internal line breaks are rejected with a syntax diagnostic; no partial
+list is written. Comments and special entries are ignored. The input file
+is never modified, and formatting options cannot be combined with this command.
 
 ### Syntax diagnostics
 

@@ -17,6 +17,7 @@ typedef struct BibOptions {
     bool in_place;
     bool check_only;
     bool show_help;
+    bool extract_dois;
 } BibOptions;
 
 typedef struct BibSpan {
