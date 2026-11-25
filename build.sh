@@ -130,7 +130,39 @@ test)
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_validate=1 \
         -o bin/bibformat_validate_test \
         bib_validate.c $LDFLAGS
-    ./bin/bibformat_validate_test
+    # Negative validation tests deliberately emit rejection diagnostics.
+    # Check those messages without displaying them as unexpected failures.
+    if validation_log=$(./bin/bibformat_validate_test 2>&1); then
+        :
+    else
+        status=$?
+        printf '%s\n' "$validation_log" >&2
+        echo "Validation tests failed (exit status $status)." >&2
+        exit "$status"
+    fi
+    validation_actual=$(printf '%s\n' "$validation_log" | sed \
+        's/^bib_validate\.c:[0-9][0-9]* bib_validate_output():Internal output validation failure: not idempotent\.$/Internal output validation failure: not idempotent./')
+    validation_expected=$(cat <<'EOF'
+Internal output validation failure at byte 9: NUL byte; expected a UTF-8 text file.
+Internal output validation failure at byte 10: Invalid UTF-8 sequence.
+Internal output validation failure at byte 9: Unexpected control character in UTF-8 input: U+001B.
+Internal output validation failure at byte 9: Unexpected control character in UTF-8 input: U+009F.
+Internal output validation failure at byte 0: Unsupported encoding: UTF-16 LE; use UTF-8.
+Internal output validation failure at byte 0: generated bibliography has no recognizable BibTeX content.
+Internal output validation failure at byte 0: generated bibliography has no recognizable BibTeX content.
+Internal output validation failure at byte 3: generated bibliography has no recognizable BibTeX content.
+Internal output scanner failure at byte 5: Unterminated BibTeX entry
+Internal output parser failure at byte 14: Expected '=' after field name
+Internal output validation failure: not idempotent.
+EOF
+)
+    if [ "$validation_actual" != "$validation_expected" ]; then
+        echo 'Validation tests produced unexpected diagnostics.' >&2
+        printf 'Expected:\n%s\nActual:\n%s\n' \
+            "$validation_expected" "$validation_log" >&2
+        exit 1
+    fi
+    echo 'Validation tests passed (11 expected rejection diagnostics).'
     ;;
 cross)
     common_build_tags
