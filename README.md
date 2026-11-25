@@ -9,7 +9,7 @@ A C11 BibTeX formatter using `cbase` only.
 ./build.sh test
 ```
 
-## CLI (Stage 9)
+## Usage
 
 ```sh
 bibformat input.bib                  # formatted bibliography to stdout
