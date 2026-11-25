@@ -81,7 +81,7 @@ case "$mode" in
 fast_feedback)
     common_build_tags
     trace_on
-    $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS && LC_ALL=C "$exe" --help
+    $CC $CPPFLAGS $CFLAGS -o "$exe" src/main.c $LDFLAGS && LC_ALL=C "$exe" --help
     trace_off
     ;;
 uninstall)
@@ -97,39 +97,39 @@ check)
     ;;
 test)
     trace_on
-    $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS
+    $CC $CPPFLAGS $CFLAGS -o "$exe" src/main.c $LDFLAGS
     trace_off
     ./tests/test_cli.sh "$exe"
-    $CC $CPPFLAGS $CFLAGS -I. -o bin/bibformat_fixtures \
+    $CC $CPPFLAGS $CFLAGS -Isrc -o bin/bibformat_fixtures \
         tests/test_fixtures.c $LDFLAGS
     ./bin/bibformat_fixtures
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_tokenize=1 \
         -o bin/bibformat_tokenize_test \
-        bib_tokenize.c $LDFLAGS
+        src/bib_tokenize.c $LDFLAGS
     ./bin/bibformat_tokenize_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_parse=1 \
-        -o bin/bibformat_parse_test bib_parse.c $LDFLAGS
+        -o bin/bibformat_parse_test src/bib_parse.c $LDFLAGS
     ./bin/bibformat_parse_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_format=1 \
         -o bin/bibformat_format_test \
-        bib_format.c $LDFLAGS
+        src/bib_format.c $LDFLAGS
     ./bin/bibformat_format_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_wrap=1 \
-        -o bin/bibformat_wrap_test bib_wrap.c $LDFLAGS
+        -o bin/bibformat_wrap_test src/bib_wrap.c $LDFLAGS
     ./bin/bibformat_wrap_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_sort=1 \
-        -o bin/bibformat_sort_test bib_sort.c $LDFLAGS
+        -o bin/bibformat_sort_test src/bib_sort.c $LDFLAGS
     ./bin/bibformat_sort_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_dedup=1 \
-        -o bin/bibformat_dedup_test bib_dedup.c $LDFLAGS
+        -o bin/bibformat_dedup_test src/bib_dedup.c $LDFLAGS
     ./bin/bibformat_dedup_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_escape=1 \
         -o bin/bibformat_escape_test \
-        bib_escape.c $LDFLAGS
+        src/bib_escape.c $LDFLAGS
     ./bin/bibformat_escape_test
     $CC $CPPFLAGS $CFLAGS -DTESTING_bib_validate=1 \
         -o bin/bibformat_validate_test \
-        bib_validate.c $LDFLAGS
+        src/bib_validate.c $LDFLAGS
     # Negative validation tests deliberately emit rejection diagnostics.
     # Check those messages without displaying them as unexpected failures.
     if validation_log=$(./bin/bibformat_validate_test 2>&1); then
@@ -141,7 +141,7 @@ test)
         exit "$status"
     fi
     validation_actual=$(printf '%s\n' "$validation_log" | sed \
-        's/^bib_validate\.c:[0-9][0-9]* bib_validate_output():Internal output validation failure: not idempotent\.$/Internal output validation failure: not idempotent./')
+        's|^\(src/\)\{0,1\}bib_validate\.c:[0-9][0-9]* bib_validate_output():Internal output validation failure: not idempotent\.$|Internal output validation failure: not idempotent.|')
     validation_expected=$(cat <<'EOF'
 Internal output validation failure at byte 9: NUL byte; expected a UTF-8 text file.
 Internal output validation failure at byte 10: Invalid UTF-8 sequence.
@@ -168,7 +168,7 @@ cross)
     common_build_tags
 
     trace_on
-    $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS
+    $CC $CPPFLAGS $CFLAGS -o "$exe" src/main.c $LDFLAGS
     trace_off
     ;;
 install)
@@ -184,7 +184,7 @@ build|debug|debug-fast|fast_feedback)
     common_build_tags
 
     trace_on
-    $CC $CPPFLAGS $CFLAGS -o "$exe" main.c $LDFLAGS
+    $CC $CPPFLAGS $CFLAGS -o "$exe" src/main.c $LDFLAGS
     trace_off
     ;;
 esac
