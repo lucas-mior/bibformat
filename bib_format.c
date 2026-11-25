@@ -444,6 +444,13 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
         }
     }
 
+    // Restore the BOM only after wrapping and whitespace normalization.
+    if (utf8_has_bom(document->source, document->source_len)) {
+        str_append(output, document->source, BIB_UTF8_BOM_LEN);
+        memmove64(output->data + BIB_UTF8_BOM_LEN, output->data,
+                  output->len - BIB_UTF8_BOM_LEN);
+        memcpy64(output->data, document->source, BIB_UTF8_BOM_LEN);
+    }
     return true;
 }
 

@@ -4,7 +4,7 @@ program=$1
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' 0
 
-printf '%% comment\n@article{x,\n  title = {A %% value},\n}\n\000' \
+printf '%% comment\n@article{x,\n  title = {A %% value},\n}\n' \
     > "$tmpdir/input.bib"
 
 cat > "$tmpdir/expected.bib" <<'EOF'
@@ -13,7 +13,6 @@ cat > "$tmpdir/expected.bib" <<'EOF'
   title = {A \% value},
 }
 EOF
-printf '\000' >> "$tmpdir/expected.bib"
 
 "$program" "$tmpdir/input.bib" > "$tmpdir/stdout.bib"
 cmp "$tmpdir/expected.bib" "$tmpdir/stdout.bib"
@@ -46,12 +45,240 @@ cmp "$header_expected" "$tmpdir/header-in-place.bib"
 "$program" "$tmpdir/empty.bib" > "$tmpdir/empty-output.bib"
 cmp "$tmpdir/empty.bib" "$tmpdir/empty-output.bib"
 
+# Reject invalid input bytes before scanning or writing anything.
+check_invalid_bytes() {
+    expected_message=$1
+    expected_offset=$2
+    shift 2
+    status=0
+    "$program" "$@" "$tmpdir/invalid-bytes.bib" \
+        > "$tmpdir/bytes.stdout" 2> "$tmpdir/bytes.stderr" || status=$?
+    expected_status=1
+    if [ "${1:-}" = --check ]; then
+        expected_status=2
+    fi
+    if [ "$status" -ne "$expected_status" ] || [ -s "$tmpdir/bytes.stdout" ]; then
+        echo "Invalid input: unexpected status $status or stdout data" >&2
+        exit 1
+    fi
+    grep -Fq "$tmpdir/invalid-bytes.bib:" "$tmpdir/bytes.stderr"
+    grep -Fq "$expected_message (byte offset $expected_offset)." \
+        "$tmpdir/bytes.stderr"
+    if grep -q 'Entries found' "$tmpdir/bytes.stderr"; then
+        echo 'Invalid input reached the formatter' >&2
+        exit 1
+    fi
+}
+
+printf '@book{x}\n\000' > "$tmpdir/invalid-bytes.bib"
+cp "$tmpdir/invalid-bytes.bib" "$tmpdir/invalid-bytes.original"
+check_invalid_bytes 'NUL byte; expected a UTF-8 text file' 9
+check_invalid_bytes 'NUL byte; expected a UTF-8 text file' 9 --check
+check_invalid_bytes 'NUL byte; expected a UTF-8 text file' 9 extract-dois
+check_invalid_bytes 'NUL byte; expected a UTF-8 text file' 9 -i
+cmp "$tmpdir/invalid-bytes.original" "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'NUL byte; expected a UTF-8 text file' 9 \
+    -o "$tmpdir/invalid-bytes-output.bib"
+if [ -e "$tmpdir/invalid-bytes-output.bib" ]; then
+    echo 'Invalid input created an output file' >&2
+    exit 1
+fi
+printf '%% comment\n\303' > "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'Invalid UTF-8 sequence' 10
+printf '%% comment\n\033' > "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'Unexpected control character in UTF-8 input: U+001B' 10
+printf '\377\376\000\000' > "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'Unsupported encoding: UTF-32 LE; use UTF-8' 0
+printf '\376\377\000a' > "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'Unsupported encoding: UTF-16 BE; use UTF-8' 0
+
+# Valid multibyte UTF-8, CRLF and tabs remain supported.
+printf '@book{x,\r\n\ttitle={a\303\247\303\243o \344\270\255 \360\237\230\200 \357\277\275}}\r\n' \
+    > "$tmpdir/utf8.bib"
+"$program" "$tmpdir/utf8.bib" > "$tmpdir/utf8.out"
+"$program" --check "$tmpdir/utf8.out"
+
+# Reject unrelated UTF-8 text, even with a .bib extension.
+check_invalid_structure() {
+    expected_message=$1
+    expected_location=$2
+    shift 2
+    status=0
+    "$program" "$@" "$tmpdir/unrelated.bib" \
+        > "$tmpdir/structure.stdout" 2> "$tmpdir/structure.stderr" || status=$?
+    expected_status=1
+    if [ "${1:-}" = --check ]; then
+        expected_status=2
+    fi
+    if [ "$status" -ne "$expected_status" ] \
+            || [ -s "$tmpdir/structure.stdout" ]; then
+        echo "Invalid structure: unexpected status $status or stdout data" >&2
+        exit 1
+    fi
+    grep -Fq "$tmpdir/unrelated.bib:$expected_location:" \
+        "$tmpdir/structure.stderr"
+    grep -Fq "$expected_message" "$tmpdir/structure.stderr"
+    if grep -q 'Entries found' "$tmpdir/structure.stderr"; then
+        echo 'Invalid structure reached the formatter' >&2
+        exit 1
+    fi
+}
+structure_message='Invalid BibTeX input: no recognizable bibliography entries, directives or comment-only content'
+printf '  \n  Plain text  \n' > "$tmpdir/unrelated.bib"
+cp "$tmpdir/unrelated.bib" "$tmpdir/unrelated.original"
+check_invalid_structure "$structure_message" 2:3
+check_invalid_structure "$structure_message" 2:3 --check
+check_invalid_structure "$structure_message" 2:3 extract-dois
+check_invalid_structure "$structure_message" 2:3 -i
+cmp "$tmpdir/unrelated.original" "$tmpdir/unrelated.bib"
+check_invalid_structure "$structure_message" 2:3 \
+    -o "$tmpdir/unrelated-output.bib"
+test ! -e "$tmpdir/unrelated-output.bib"
+printf 'existing destination\n' > "$tmpdir/unrelated-output.bib"
+cp "$tmpdir/unrelated-output.bib" "$tmpdir/unrelated-output.original"
+check_invalid_structure "$structure_message" 2:3 \
+    -o "$tmpdir/unrelated-output.bib"
+cmp "$tmpdir/unrelated-output.original" "$tmpdir/unrelated-output.bib"
+for contents in '{"title": "JSON"}' '<xml/>' 'int main(void) { return 0; }' \
+        'Efficiency is 85%.' 'user@example.com' 'Plain text
+% comment'; do
+    printf '%s\n' "$contents" > "$tmpdir/unrelated.bib"
+    check_invalid_structure "$structure_message" 1:1
+done
+printf '%% comment\r\n  text' > "$tmpdir/unrelated.bib"
+check_invalid_structure "$structure_message" 2:3
+
+# Syntax diagnostics take precedence over generic structure diagnostics.
+printf '@article{x, title={unfinished}' > "$tmpdir/unrelated.bib"
+check_invalid_structure 'Unterminated BibTeX entry' 1:9
+check_invalid_structure 'Unterminated BibTeX entry' 1:9 --check
+printf '@article{x, title}' > "$tmpdir/unrelated.bib"
+check_invalid_structure "Expected '=' after field name" 1:18
+check_invalid_structure "Expected '=' after field name" 1:18 extract-dois
+
+# Valid zero-entry documents and custom types, even without a .bib suffix.
+for contents in '' ' \t\r\n' '%% comment\n  %% another\r\n' \
+        '@comment{Notes}' '@string{journal = "Energy"}' '@preamble{"Example"}' \
+        '@customtype{example}' 'Before\n@book{x}\nAfter\n'; do
+    printf "$contents" > "$tmpdir/valid-structure.txt"
+    "$program" "$tmpdir/valid-structure.txt" > "$tmpdir/valid-structure.out"
+    "$program" --check "$tmpdir/valid-structure.out"
+    "$program" extract-dois "$tmpdir/valid-structure.txt" \
+        > "$tmpdir/structure.stdout"
+    test ! -s "$tmpdir/structure.stdout"
+done
+
+# A UTF-8 BOM is metadata, not a text section or a visible column.
+for contents in '' ' \t' '\n\n\n \t\r\n' '  %% heading\r\n' \
+        '%% @article incomplete\n' '@BOOK{x,TITLE="Example"}\n' \
+        '@comment{Notes}' '@string{journal="Energy"}' '@preamble{"Example"}' \
+        'Before\n@book{x}\nAfter\n' \
+        '  %% This first-line comment is deliberately long enough to exercise indentation and wrapping when a UTF-8 BOM is present before the comment.\n' \
+        '@book{z,doi={10.1234/z}}\n@BOOK{a,TITLE="a"}\n@book{A,year={2024}}\n'; do
+    printf "$contents" > "$tmpdir/no-bom.bib"
+    { printf '\357\273\277'; cat "$tmpdir/no-bom.bib"; } \
+        > "$tmpdir/bom.bib"
+    for sort in no yes; do
+        set --
+        if [ "$sort" = yes ]; then
+            set -- --sort-by key
+        fi
+        "$program" "$@" "$tmpdir/no-bom.bib" > "$tmpdir/no-bom.out"
+        { printf '\357\273\277'; cat "$tmpdir/no-bom.out"; } \
+            > "$tmpdir/bom.expected"
+        "$program" "$@" "$tmpdir/bom.bib" > "$tmpdir/bom.out"
+        cmp "$tmpdir/bom.expected" "$tmpdir/bom.out"
+        "$program" "$@" --check "$tmpdir/bom.out"
+        "$program" "$@" "$tmpdir/bom.out" > "$tmpdir/bom.repeated"
+        cmp "$tmpdir/bom.out" "$tmpdir/bom.repeated"
+        "$program" "$@" -o "$tmpdir/bom.output-file" "$tmpdir/bom.bib"
+        cmp "$tmpdir/bom.expected" "$tmpdir/bom.output-file"
+        cp "$tmpdir/bom.bib" "$tmpdir/bom.in-place"
+        "$program" "$@" -i "$tmpdir/bom.in-place"
+        cmp "$tmpdir/bom.expected" "$tmpdir/bom.in-place"
+        "$program" "$@" -i "$tmpdir/bom.in-place"
+        cmp "$tmpdir/bom.expected" "$tmpdir/bom.in-place"
+    done
+    "$program" extract-dois "$tmpdir/no-bom.bib" > "$tmpdir/no-bom.dois"
+    "$program" extract-dois "$tmpdir/bom.bib" > "$tmpdir/bom.dois"
+    cmp "$tmpdir/no-bom.dois" "$tmpdir/bom.dois"
+done
+set -- "$program"
+# --check must compare the whole file including its BOM.
+printf '\357\273\277@BOOK{x}\n' > "$tmpdir/bom.bib"
+status=0
+"$program" --check "$tmpdir/bom.bib" || status=$?
+test "$status" -eq 1
+# The BOM is excluded from displayed columns, but not raw byte offsets.
+printf '\357\273\277Plain text' > "$tmpdir/unrelated.bib"
+check_invalid_structure "$structure_message" 1:1
+check_invalid_structure "$structure_message" 1:1 --check
+printf '\357\273\277@article' > "$tmpdir/unrelated.bib"
+check_invalid_structure "Expected '{' or '(' after BibTeX entry type" 1:9
+printf '\357\273\277@article{x, title={unfinished}' > "$tmpdir/unrelated.bib"
+check_invalid_structure 'Unterminated BibTeX entry' 1:9
+printf '\357\273\277@article{x, title}' > "$tmpdir/unrelated.bib"
+check_invalid_structure "Expected '=' after field name" 1:18
+printf '\357\273\277\033' > "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'Unexpected control character in UTF-8 input: U+001B' 3
+grep -Fq "$tmpdir/invalid-bytes.bib:1:1:" "$tmpdir/bytes.stderr"
+printf '\357\273\277\303' > "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'Invalid UTF-8 sequence' 3
+grep -Fq "$tmpdir/invalid-bytes.bib:1:1:" "$tmpdir/bytes.stderr"
+# Unicode columns count code points, not bytes or terminal display cells.
+# The prefix has BOM, CRLF, a tab and two-, three- and four-byte characters.
+for suffix in '\033' '\177' '\302\200' '\302\237' '\303' '\000'; do
+    case "$suffix" in
+        '\033') message='Unexpected control character in UTF-8 input: U+001B' ;;
+        '\177') message='Unexpected control character in UTF-8 input: U+007F' ;;
+        '\302\200') message='Unexpected control character in UTF-8 input: U+0080' ;;
+        '\302\237') message='Unexpected control character in UTF-8 input: U+009F' ;;
+        '\303') message='Invalid UTF-8 sequence' ;;
+        '\000') message='NUL byte; expected a UTF-8 text file' ;;
+    esac
+    printf '\357\273\277%% comment\r\n\t\303\251\346\260\264\360\237\230\200' \
+        > "$tmpdir/invalid-bytes.bib"
+    printf "$suffix" >> "$tmpdir/invalid-bytes.bib"
+    check_invalid_bytes "$message" 24
+    printf '%s:2:5: %s (byte offset 24).\n' \
+        "$tmpdir/invalid-bytes.bib" "$message" > "$tmpdir/bytes.expected"
+    cmp "$tmpdir/bytes.expected" "$tmpdir/bytes.stderr"
+    check_invalid_bytes "$message" 24 --check
+    cmp "$tmpdir/bytes.expected" "$tmpdir/bytes.stderr"
+done
+# An invalid sequence immediately after a valid combining character.
+printf 'e\314\201\303' > "$tmpdir/invalid-bytes.bib"
+check_invalid_bytes 'Invalid UTF-8 sequence' 3
+grep -Fq "$tmpdir/invalid-bytes.bib:1:3:" "$tmpdir/bytes.stderr"
+# The scanner and parser use the same location convention.
+printf '\357\273\277\303\251\346\260\264\360\237\230\200\n@article' \
+    > "$tmpdir/unrelated.bib"
+check_invalid_structure "Expected '{' or '(' after BibTeX entry type" 2:9
+printf '@book{\303\251, title}' > "$tmpdir/unrelated.bib"
+check_invalid_structure "Expected '=' after field name" 1:15
+grep -Fq "citation '$(printf '\303\251')':" "$tmpdir/structure.stderr"
+printf '@book{x, title={\303\251\346\260\264\360\237\230\200} year={2020}}' \
+    > "$tmpdir/unrelated.bib"
+check_invalid_structure "Expected ',' after field value" 1:22
+check_invalid_structure "Expected ',' after field value" 1:22 --check
+
+# A U+FEFF within an entry is content, not a file signature.
+printf '@book{x, title={a\357\273\277b}}\n' > "$tmpdir/no-bom.bib"
+"$program" "$tmpdir/no-bom.bib" > "$tmpdir/no-bom.out"
+printf '@book{x,\n  title = {a\357\273\277b},\n}\n' > "$tmpdir/no-bom.expected"
+cmp "$tmpdir/no-bom.expected" "$tmpdir/no-bom.out"
+
 "$program" --help > "$tmpdir/help.txt"
 grep -q 'Usage: bibformat' "$tmpdir/help.txt"
 grep -q -- '-s, --sort-by' "$tmpdir/help.txt"
 grep -q -- '-f, --field-order' "$tmpdir/help.txt"
 
 grep -q 'extract-dois' "$tmpdir/help.txt"
+grep -Fq 'Input must be UTF-8' "$tmpdir/help.txt"
+grep -Fq 'No .bib extension is required' "$tmpdir/help.txt"
+grep -Fq 'explicit comment-only files are accepted' "$tmpdir/help.txt"
+grep -Fq 'Unicode code-point columns start at 1' "$tmpdir/help.txt"
+grep -Fq '2 with --check' "$tmpdir/help.txt"
 
 # DOI extraction preserves source order and skips comments and special entries.
 cat > "$tmpdir/dois.bib" <<'EOF'
@@ -756,5 +983,132 @@ if "$program" "$tmpdir/duplicate-triple.bib" \
     exit 1
 fi
 grep -q 'Conflicting duplicate field: note' "$tmpdir/triple.stderr"
+
+# Recoverable CLI failures return normal statuses, including debug builds.
+expect_failure_status() {
+    expected_status=$1
+    expected_message=$2
+    shift 2
+    status=0
+    "$program" "$@" > "$tmpdir/failure.stdout" \
+        2> "$tmpdir/failure.stderr" || status=$?
+    if [ "$status" -ne "$expected_status" ]; then
+        echo "Expected exit $expected_status, got $status: $*" >&2
+        cat "$tmpdir/failure.stderr" >&2
+        exit 1
+    fi
+    test ! -s "$tmpdir/failure.stdout"
+    grep -Fq "$expected_message" "$tmpdir/failure.stderr"
+}
+expect_failure_status 1 'Missing input'
+expect_failure_status 2 'Missing input' --check
+expect_failure_status 1 'Unknown option' --unknown "$tmpdir/input.bib"
+expect_failure_status 2 'Unknown option' --check --unknown "$tmpdir/input.bib"
+expect_failure_status 1 'Could not read input file' "$tmpdir/missing.bib"
+expect_failure_status 2 'Could not read input file' --check "$tmpdir/missing.bib"
+grep -Fq "$tmpdir/missing.bib:" "$tmpdir/failure.stderr"
+expect_failure_status 1 'Could not read input file' extract-dois "$tmpdir/missing.bib"
+expect_failure_status 1 'Input and output must be different files' \
+    -o "$tmpdir/input.bib" "$tmpdir/input.bib"
+expect_failure_status 1 'Refusing in-place formatting' \
+    -i "$tmpdir/input-symlink.bib"
+expect_failure_status 1 'Invalid field priority list' \
+    --field-order year, "$tmpdir/fields.bib"
+expect_failure_status 2 'Invalid field priority list' \
+    --check --field-order year, "$tmpdir/fields.bib"
+expect_failure_status 1 'Invalid entry sort list' \
+    --sort-by year, "$tmpdir/fields.bib"
+expect_failure_status 2 'Invalid entry sort list' \
+    --check --sort-by year, "$tmpdir/fields.bib"
+expect_failure_status 1 'Conflicting duplicate field' "$tmpdir/duplicate-conflict.bib"
+expect_failure_status 2 'Conflicting duplicate field' \
+    --check "$tmpdir/duplicate-conflict.bib"
+expect_failure_status 1 'Cyclic crossref dependencies' \
+    --sort-by key tests/fixtures/sort_crossref_cycle.bib
+expect_failure_status 2 'Cyclic crossref dependencies' \
+    --check --sort-by key tests/fixtures/sort_crossref_cycle.bib
+printf '@article{A,doi={10.0000/valid}}\n@article{B,doi=macro}\n' \
+    > "$tmpdir/dois-invalid.bib"
+expect_failure_status 1 'DOI requires literal value parts' \
+    extract-dois "$tmpdir/dois-invalid.bib"
+expect_failure_status 1 "$tmpdir/missing-dir/out.bib" \
+    -o "$tmpdir/missing-dir/out.bib" "$tmpdir/input.bib"
+
+# Every invalid document must fail before writing anything in every mode.
+# Reading may update atime; compare all relevant write-related metadata.
+check_invalid_file_safety() (
+    reason=$1
+    input="$tmpdir/safety/input.txt"
+    destination="$tmpdir/safety/existing.bib"
+    missing="$tmpdir/safety/missing.bib"
+    chmod 640 "$input"
+    touch -t 200001020304.05 "$input"
+    cp "$input" "$tmpdir/safety/input.original"
+    printf 'Existing output must survive.\n' > "$destination"
+    chmod 600 "$destination"
+    touch -t 200102030405.06 "$destination"
+    cp "$destination" "$tmpdir/safety/destination.original"
+    metadata_format='%d:%i:%a:%u:%g:%s:%y:%z'
+    input_metadata=$(stat -c "$metadata_format" "$input")
+    destination_metadata=$(stat -c "$metadata_format" "$destination")
+
+    expect_failure_status 1 "$reason" "$input"
+    expect_failure_status 2 "$reason" --check "$input"
+    expect_failure_status 1 "$reason" extract-dois "$input"
+    expect_failure_status 1 "$reason" -i "$input"
+    expect_failure_status 1 "$reason" -o "$missing" "$input"
+    expect_failure_status 1 "$reason" -o "$destination" "$input"
+    grep -Fq "$input:" "$tmpdir/failure.stderr"
+    test ! -e "$missing"
+    test ! -L "$missing"
+    cmp "$input" "$tmpdir/safety/input.original"
+    cmp "$destination" "$tmpdir/safety/destination.original"
+    test "$(stat -c "$metadata_format" "$input")" = "$input_metadata"
+    test "$(stat -c "$metadata_format" "$destination")" = "$destination_metadata"
+    test -z "$(find "$tmpdir/safety" -name '*.bibformat-*' -print)"
+)
+
+mkdir "$tmpdir/safety"
+safety_input="$tmpdir/safety/input.txt"
+printf '@article{x,doi={10.1234/x}}\n\000' > "$safety_input"
+check_invalid_file_safety 'NUL byte'
+printf '@article{x,doi={10.1234/x}}\n\303' > "$safety_input"
+check_invalid_file_safety 'Invalid UTF-8 sequence'
+printf '@article{x,doi={10.1234/x}}\n\302\237' > "$safety_input"
+check_invalid_file_safety 'Unexpected control character in UTF-8 input: U+009F'
+printf '\377\376a\000' > "$safety_input"
+check_invalid_file_safety 'Unsupported encoding: UTF-16 LE'
+printf 'This is unrelated UTF-8 text.\n' > "$safety_input"
+check_invalid_file_safety 'Invalid BibTeX input'
+printf '@article{x,doi={10.1234/x}}\n@book{unfinished' > "$safety_input"
+check_invalid_file_safety 'Unterminated BibTeX entry'
+printf '@article{x,doi={10.1234/x}}\n@book{y, title}\n' > "$safety_input"
+check_invalid_file_safety "Expected '=' after field name"
+
+# DOI extraction must not emit the first DOI when a later DOI is invalid.
+printf '@article{x,doi={10.1234/x}}\n@article{y,doi=macro}\n' > "$safety_input"
+expect_failure_status 1 'DOI requires literal value parts' extract-dois "$safety_input"
+printf '@article{x,doi={10.1234/x}}\n@article{y,doi={10.1234/\ny}}\n' > "$safety_input"
+expect_failure_status 1 'DOI contains a line break' extract-dois "$safety_input"
+
+# Valid UTF-8 documents need no .bib extension in any mode.
+# Exercise both BOM variants, including output validation and atomic writes.
+for bom in '' '\357\273\277'; do
+    { printf "$bom"; printf '@BOOK{x,TITLE={a\303\247\303\243o},DOI={10.1234/x}}\n'; } \
+        > "$safety_input"
+    "$program" "$safety_input" > "$tmpdir/safety/formatted.txt"
+    expect_failure_status 1 'Entries found' --check "$safety_input"
+    "$program" --check "$tmpdir/safety/formatted.txt"
+    "$program" -o "$tmpdir/safety/output.txt" "$safety_input"
+    cmp "$tmpdir/safety/formatted.txt" "$tmpdir/safety/output.txt"
+    "$program" extract-dois "$safety_input" > "$tmpdir/safety/dois.txt"
+    printf '10.1234/x\n' > "$tmpdir/safety/dois.expected"
+    cmp "$tmpdir/safety/dois.expected" "$tmpdir/safety/dois.txt"
+    "$program" -i "$safety_input" > "$tmpdir/safety/in-place.stdout"
+    test ! -s "$tmpdir/safety/in-place.stdout"
+    cmp "$tmpdir/safety/formatted.txt" "$safety_input"
+    "$program" --check "$safety_input"
+    test -z "$(find "$tmpdir/safety" -name '*.bibformat-*' -print)"
+done
 
 printf 'CLI tests passed.\n'

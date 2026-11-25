@@ -74,8 +74,8 @@ bib_scan_header(BibDocument *document, int32 start,
 }
 
 static bool
-bib_scan_line_start(char *source, int32 pos) {
-    while (pos > 0 && source[pos - 1] != '\n') {
+bib_scan_line_start(char *source, int32 pos, int32 content_start) {
+    while (pos > content_start && source[pos - 1] != '\n') {
         pos -= 1;
         if (source[pos] != ' ' && source[pos] != '\t'
                 && source[pos] != '\r') {
@@ -237,8 +237,9 @@ bool
 bib_scan_document(BibDocument *document, BibScan *scan) {
     char *source;
     int32 len;
-    int32 text_start = 0;
-    int32 pos = 0;
+    int32 content_start;
+    int32 text_start;
+    int32 pos;
 
     if (document == NULL || scan == NULL || document->source_len < 0
             || (document->source_len > 0 && document->source == NULL)) {
@@ -252,6 +253,9 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
     scan->error_key = (BibSpan){0};
     source = document->source;
     len = document->source_len;
+    content_start = utf8_has_bom(source, len) ? BIB_UTF8_BOM_LEN : 0;
+    text_start = content_start;
+    pos = content_start;
 
     while (pos < len) {
         if (source[pos] == '%') {
@@ -281,7 +285,7 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
                 text_start = pos;
                 continue;
             }
-            if (bib_scan_line_start(source, pos)
+            if (bib_scan_line_start(source, pos, content_start)
                     && pos + 1 < len
                     && (is_alpha(source[pos + 1])
                         || source[pos + 1] == '{'
@@ -348,6 +352,31 @@ main(void) {
     ASSERT(!bib_scan_document(&document, &scan));
     ASSERT(scan.message != NULL);
     bib_scan_free(&scan);
+
+    {
+        char bom_input[] = "\357\273\277% heading\n@book{x}";
+        char bom_only[] = "\357\273\277";
+        char bom_invalid[] = "\357\273\277  @article";
+
+        document = (BibDocument){bom_input, LENGTH(bom_input) - 1};
+        ASSERT(bib_scan_document(&document, &scan));
+        ASSERT_EQ(ARRAY_LEN(scan.sections), 2);
+        ASSERT_EQ(scan.sections[0].kind, BIB_SECTION_COMMENT);
+        ASSERT_EQ(scan.sections[0].range.start, BIB_UTF8_BOM_LEN);
+        ASSERT_EQ(scan.sections[1].range.start, 13);
+        ASSERT_EQ(scan.sections[1].range.end, document.source_len);
+        bib_scan_free(&scan);
+
+        document = (BibDocument){bom_only, LENGTH(bom_only) - 1};
+        ASSERT(bib_scan_document(&document, &scan));
+        ASSERT_EQ(ARRAY_LEN(scan.sections), 0);
+        bib_scan_free(&scan);
+
+        document = (BibDocument){bom_invalid, LENGTH(bom_invalid) - 1};
+        ASSERT(!bib_scan_document(&document, &scan));
+        ASSERT_EQ(scan.error_offset, document.source_len);
+        bib_scan_free(&scan);
+    }
     return 0;
 }
 #endif /* TESTING_bib_tokenize */

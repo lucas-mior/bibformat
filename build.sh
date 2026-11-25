@@ -127,6 +127,10 @@ test)
         -o bin/bibformat_escape_test \
         bib_escape.c $LDFLAGS
     ./bin/bibformat_escape_test
+    $CC $CPPFLAGS $CFLAGS -DTESTING_bib_validate=1 \
+        -o bin/bibformat_validate_test \
+        bib_validate.c $LDFLAGS
+    ./bin/bibformat_validate_test
     ;;
 cross)
     common_build_tags

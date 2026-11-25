@@ -281,6 +281,9 @@ bib_dedup_document(BibDocument *document, BibScan *scan, BibAst *ast,
         ARRAY_FREE(representatives);
         return success;
     }
+    if (utf8_has_bom(document->source, document->source_len)) {
+        str_append(merged, document->source, BIB_UTF8_BOM_LEN);
+    }
     for (int32 i = 0; i < ARRAY_LEN(scan->sections); i += 1) {
         BibSection *section = &scan->sections[i];
         int32 entry_index = -1;

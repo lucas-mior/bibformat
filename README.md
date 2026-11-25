@@ -32,6 +32,36 @@ entries, `@string`, `@preamble`, and `@comment`. The parser records citation
 keys, fields, and braced, quoted, or bare value parts, including `#`
 concatenations, as original byte ranges.
 
+### Supported input files
+
+Only UTF-8 text is supported. An optional initial UTF-8 byte order mark (BOM)
+is excluded from scanning and preserved in formatted bibliographies. No BOM
+is added to files that did not contain one, and DOI lists never receive a BOM
+from the input file. LF and CRLF line endings are supported.
+
+The entire input byte buffer is validated before scanning. Invalid UTF-8,
+UTF-16 and UTF-32, embedded NUL bytes, DEL (U+007F), and C0/C1 control
+characters are rejected. The only permitted C0 controls are tab (U+0009),
+LF (U+000A), and CR (U+000D).
+
+The filename extension is not used to validate content. A document is
+accepted if it is empty, contains only whitespace and explicit `%` comment
+lines, or contains at least one recognizable BibTeX entry or directive and
+passes syntax validation. `@comment`, `@string`, and `@preamble` count as
+recognizable constructs; unknown ordinary entry types are also supported.
+For comment-only files, `%` must be the first non-whitespace character on
+its line.
+
+Arbitrary top-level text is permitted around recognizable BibTeX constructs.
+Unlike classic BibTeX, however, bibformat rejects nonempty documents consisting
+solely of unmarked text (implicit comments). This protects against accidental
+formatting of unrelated text files. It is not a perfect file-type detector:
+an unrelated document containing valid BibTeX constructs may still be accepted.
+
+Invalid input is rejected in every CLI mode before any formatted data or
+DOI list is written. In particular, `-i` does not replace the input, and
+`-o` does not create or overwrite a destination for invalid input.
+
 ### DOI extraction
 
 `bibformat extract-dois input.bib` prints nonempty `doi` fields from ordinary
@@ -45,8 +75,12 @@ is never modified, and formatting options cannot be combined with this command.
 
 ### Syntax diagnostics
 
-Malformed entries report the input filename, 1-based line and column, and
-citation key when one can be identified. For example:
+Invalid input diagnostics are printed to stderr. Malformed entries report the
+input filename, 1-based line and Unicode code-point column, and citation key
+when one can be identified. Byte-validation errors also report the zero-based
+physical byte offset. The initial BOM does not count toward the column;
+tabs and combining characters each count as one code point, not as display
+width. For example:
 
 ```text
 references.bib:23:3: citation 'smith2026': Expected ',' after field value
@@ -58,6 +92,17 @@ locates the opening delimiter when an entry or quoted value is left open;
 other errors point to the unexpected token. Special entries such as
 `@string` and `@preamble` report a location without inventing a citation key.
 No output file is written when syntax validation fails.
+
+Byte and structural validation also report actionable errors, for example:
+
+```text
+references.bib:1:1: Unsupported encoding: UTF-16 LE; use UTF-8 (byte offset 0).
+references.bib:2:5: Unexpected control character in UTF-8 input: U+001B (byte offset 24).
+input.txt:1:1: Invalid BibTeX input: no recognizable bibliography entries, directives or comment-only content
+```
+
+Normal processing returns status `0` on success or `1` on error; `--check`
+uses the separate status convention described below.
 
 The formatter uses two-space field indentation, exactly one space on each
 side of `=`, lowercase entry types and field names, braced string literals,
@@ -200,16 +245,19 @@ and other special entries are not deduplicated.
 
 ### Validation and safe output
 
-The formatter reparses its generated output and formats it a second time,
-requiring the two outputs to match exactly (idempotence). Validation occurs
+The formatter validates the encoding and structure of generated output using
+the same acceptance rules as input (including UTF-8 and control characters),
+then reparses and formats it a second time, requiring the two outputs to
+match exactly (idempotence). Validation occurs
 before writing to stdout or to a file. Unsupported or invalid output produces
 an error and does not replace a destination.
 
-`--check` produces no output and never writes the file. Its exit statuses are:
+`--check` produces no bibliography on stdout and never writes the file.
+Its exit statuses are:
 
 - `0`: input is already formatted according to the selected options;
 - `1`: the formatter would change the file;
-- `2`: an invalid argument, parse error, or formatting/validation failure.
+- `2`: an invalid argument, I/O error, invalid input, or formatting failure.
 
 `--check` cannot be combined with `-i` or `--output`. `-i` skips replacement
 when the file is already formatted.
@@ -236,7 +284,7 @@ check and rename remain a potential race. Input reading uses `cbase`'s
 ## Tests
 
 `build.sh test` runs CLI tests, standalone scanner/parser/formatter/escaping/
-sorting/deduplication tests, and golden fixtures in `tests/fixtures/`.
+sorting/deduplication/validation tests, and golden fixtures in `tests/fixtures/`.
 
 Every `.bib` fixture has a matching `.bib.expected` file. `scan_*` and
 `parse_*` fixtures verify lossless source reconstruction and AST invariants.
@@ -257,6 +305,17 @@ fixed boundaries, `crossref`, string macros, combined option overrides,
 UTF-8, long protected titles, escaping, and a multi-entry bibliography. The
 CLI tests verify check-mode exit codes, permission preservation, atomic file
 replacement, unchanged-file no-op behavior, link safety, and failed writes.
+They also check invalid-input rejection in every mode, diagnostic locations,
+UTF-8 BOM preservation, and unchanged input/destination contents and metadata
+(excluding access time) when validation fails. DOI extraction tests verify
+that failures do not emit a partial list.
+
+The standalone validation tests include deterministic randomized byte buffers
+of length 0–64, without requiring a terminating NUL. They exercise arbitrary
+bytes, valid printable prefixes and UTF-8 sequences, truncated multibyte
+sequences, and embedded NUL bytes. A fixed seed makes failures reproducible.
+The tests check rejection offsets and diagnostic invariants; they are not an
+exhaustive fuzzing proof.
 
 Top-level `%` comment blocks retain their position. Existing leading blank
 lines, blank lines separating comment groups, and blank lines between a

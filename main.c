@@ -31,6 +31,15 @@ bib_print_usage(void) {
                "Input order is preserved unless sorting is requested.\n"
                "Use comma-separated names or none for either LIST.\n"
                "Entries sort between comments and special entries.\n");
+    fmt_printf("Input must be UTF-8; an optional initial BOM is preserved.\n"
+               "Binary data and prohibited control characters are rejected.\n");
+    fmt_printf("Empty and explicit comment-only files are accepted.\n"
+               "Other files must contain recognizable BibTeX constructs.\n");
+    fmt_printf("No .bib extension is required. Invalid input is not written.\n"
+               "Exit status: 0 on success, 1 on error (2 with --check).\n");
+    fmt_printf("With --check: 0 if unchanged, 1 if formatting is needed.\n");
+    fmt_printf("Diagnostic lines and Unicode code-point columns start at 1;\n"
+               "byte offsets start at 0. An initial BOM has no column.\n");
     return;
 }
 
@@ -221,6 +230,8 @@ bib_print_source_error(BibDocument *document, int32 offset,
                        char *message, char *filename, BibSpan key) {
     int32 line = 1;
     int32 column = 1;
+    int32 content_start = utf8_has_bom(document->source, document->source_len)
+                          ? BIB_UTF8_BOM_LEN : 0;
 
     if (offset < 0) {
         offset = 0;
@@ -228,13 +239,23 @@ bib_print_source_error(BibDocument *document, int32 offset,
     if (offset > document->source_len) {
         offset = document->source_len;
     }
-    for (int32 i = 0; i < offset; i += 1) {
-        if (document->source[i] == '\n') {
+    // The prefix before a byte-validation error is valid UTF-8. Scanner
+    // offsets can also point inside a code point, so decode only complete
+    // code points before the reported offset. Tabs occupy one column.
+    for (int32 i = content_start; i < offset;) {
+        uint32 rune;
+        int32 step = utf8_decode_raw(document->source + i, &rune, offset - i);
+
+        if (step <= 0) {
+            break;
+        }
+        if (rune == '\n') {
             line += 1;
             column = 1;
         } else {
             column += 1;
         }
+        i += step;
     }
     if (key.end > key.start && key.start >= 0
             && key.end <= document->source_len) {
@@ -323,16 +344,12 @@ main(int argc, char **argv) {
     BibDedupDiagnostic dedup_diagnostic = {0};
     BibFieldOrder order = {0};
     BibFieldOrder entry_order = {0};
-    bool success;
+    bool success = false;
     bool needs_format = false;
-    bool entry_order_valid;
     int32 entry_count = 0;
 
     if (!bib_parse_args(argc, argv, &options)) {
-        if (options.check_only) {
-            exit(2);
-        }
-        fatal(EXIT_FAILURE);
+        goto cleanup;
     }
     if (options.show_help) {
         bib_print_usage();
@@ -343,11 +360,9 @@ main(int argc, char **argv) {
                                    options.input_path_len,
                                    options.output_path,
                                    options.output_path_len)) {
-        error("Input and output must be different files.\n");
-        if (options.check_only) {
-            exit(2);
-        }
-        fatal(EXIT_FAILURE);
+        error2("%s: Input and output must be different files.\n",
+               options.input_path);
+        goto cleanup;
     }
 
 #if OS_UNIX
@@ -357,8 +372,9 @@ main(int argc, char **argv) {
         if (lstat(options.input_path, &input_stat) == 0
                 && (!S_ISREG(input_stat.st_mode)
                     || input_stat.st_nlink != 1)) {
-            error("Refusing in-place formatting of a link or special file.\n");
-            fatal(EXIT_FAILURE);
+            error2("%s: Refusing in-place formatting of a link or special "
+                   "file.\n", options.input_path);
+            goto cleanup;
         }
     }
 #endif
@@ -366,65 +382,58 @@ main(int argc, char **argv) {
     if (options.field_order
             && !bib_field_order_init(&order, options.field_order,
                                      options.field_order_len)) {
-        bib_field_order_free(&order);
         error("Invalid field priority list. Use comma-separated names.\n");
-        if (options.check_only) {
-            exit(2);
-        }
-        fatal(EXIT_FAILURE);
+        goto cleanup;
     }
 
-    entry_order_valid = !options.entry_order
-        || bib_field_order_init(&entry_order, options.entry_order,
-                                options.entry_order_len);
-    if (!entry_order_valid) {
-        bib_field_order_free(&order);
-        bib_field_order_free(&entry_order);
+    if (options.entry_order
+            && !bib_field_order_init(&entry_order, options.entry_order,
+                                     options.entry_order_len)) {
         error("Invalid entry sort list. Use comma-separated names.\n");
-        if (options.check_only) {
-            exit(2);
-        }
-        fatal(EXIT_FAILURE);
+        goto cleanup;
     }
 
     document.source_len = read_entire_file(options.input_path,
                                            &document.source);
     if (document.source_len < 0) {
-        bib_field_order_free(&order);
-        bib_field_order_free(&entry_order);
-        if (options.check_only) {
-            exit(2);
+        error2("\n%s: Could not read input file: %s.\n",
+               options.input_path, strerror(-document.source_len));
+        document.source_len = 0;
+        goto cleanup;
+    }
+
+    if (!bib_validate_input_bytes(&document, &diagnostic)) {
+        char message[256];
+        char *reason = diagnostic.message;
+        int32 offset = diagnostic.offset;
+
+        if (diagnostic.control_rune != 0) {
+            SNPRINTF(message, "%s: U+%04X (byte offset %d).",
+                              reason, diagnostic.control_rune, offset);
+        } else {
+            SNPRINTF(message, "%s (byte offset %d).", reason, offset);
         }
-        fatal(EXIT_FAILURE);
+        bib_print_source_error(&document, offset, message,
+                               options.input_path, (BibSpan){0});
+        goto cleanup;
     }
 
     if (!bib_scan_document(&document, &scan)) {
         bib_print_source_error(&document, scan.error_offset, scan.message,
                                options.input_path, scan.error_key);
-        bib_scan_free(&scan);
-        bib_field_order_free(&order);
-        bib_field_order_free(&entry_order);
-        free2(document.source,
-              (document.source_len + 1)*SIZEOF(*document.source));
-        if (options.check_only) {
-            exit(2);
-        }
-        fatal(EXIT_FAILURE);
+        goto cleanup;
+    }
+
+    if (!bib_validate_input_structure(&document, &scan, &diagnostic)) {
+        bib_print_source_error(&document, diagnostic.offset, diagnostic.message,
+                               options.input_path, (BibSpan){0});
+        goto cleanup;
     }
 
     if (!bib_parse_document(&document, &scan, &ast)) {
         bib_print_source_error(&document, ast.error_offset, ast.message,
                                options.input_path, ast.error_key);
-        bib_ast_free(&ast);
-        bib_scan_free(&scan);
-        bib_field_order_free(&order);
-        bib_field_order_free(&entry_order);
-        free2(document.source,
-              (document.source_len + 1)*SIZEOF(*document.source));
-        if (options.check_only) {
-            exit(2);
-        }
-        fatal(EXIT_FAILURE);
+        goto cleanup;
     }
 
     if (options.extract_dois) {
@@ -506,11 +515,10 @@ cleanup:
     bib_ast_free(&ast);
     bib_scan_free(&scan);
     free2(document.source, (document.source_len + 1)*SIZEOF(*document.source));
+    // User errors are not internal invariant failures. In debugging builds,
+    // fatal() deliberately traps instead of returning an ordinary status.
     if (!success) {
-        if (options.check_only) {
-            exit(2);
-        }
-        fatal(EXIT_FAILURE);
+        exit(options.check_only ? 2 : EXIT_FAILURE);
     }
     exit(needs_format ? 1 : EXIT_SUCCESS);
 }

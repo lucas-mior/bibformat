@@ -3,6 +3,8 @@
 
 #include "cbase.h"
 
+#define BIB_UTF8_BOM_LEN 3
+
 typedef struct BibOptions {
     char *input_path;
     char *output_path;
@@ -88,6 +90,9 @@ typedef struct BibAst {
 typedef struct BibFormatError {
     char *message;
     int32 offset;
+    // Set by byte validation for a prohibited non-NUL control character.
+    // Only meaningful after calling bib_validate_input_bytes().
+    uint32 control_rune;
 } BibFormatError;
 
 typedef struct BibDocument {
@@ -95,6 +100,12 @@ typedef struct BibDocument {
     int32 source_len;
 } BibDocument;
 
+bool bib_validate_input_bytes(BibDocument *document,
+                              BibFormatError *diagnostic);
+// Requires successful byte validation and scanning of the same document.
+bool bib_validate_input_structure(BibDocument *document, BibScan *scan,
+                                  BibFormatError *diagnostic);
+// Section ranges use original byte offsets and exclude an initial UTF-8 BOM.
 bool bib_scan_document(BibDocument *document, BibScan *scan);
 void bib_scan_free(BibScan *scan);
 bool bib_parse_document(BibDocument *document, BibScan *scan, BibAst *ast);
