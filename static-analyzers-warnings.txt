@@ -1,0 +1,192 @@
+
+build.sh [01;38;2;255;000;000mcheck[0m
+
+build.sh [01;38;2;255;000;000mdebug[0m
++ find . -type f -iname tags -delete
++ find . -iname *.[ch] -print0
++ xargs -0 ctags --kinds-C=+l+d
++ vtags.sed tags
++ sort
++ uniq
++ ln -f tags src
++ ln -f .tags.vim src
++ ln -f tags src
++ ln -f .tags.vim src
++ ln -f tags tests
++ ln -f .tags.vim tests
++ gcc -I/home/lucas/.local/src/000mine/bibformat/cbase -DDEBUGGING=1 -fanalyzer -fdiagnostics-color=never -std=c11 -Wfatal-errors -g3 -Og -o bin/bibformat src/main.c -lm
+
+build.sh [01;38;2;255;000;000mdebug[0m
++ find . -type f -iname tags -delete
++ find . -iname *.[ch] -print0
++ xargs -0 ctags --kinds-C=+l+d
++ vtags.sed tags
++ sort
++ uniq
++ ln -f tags src
++ ln -f .tags.vim src
++ ln -f tags src
++ ln -f .tags.vim src
++ ln -f tags tests
++ ln -f .tags.vim tests
++ clang -I/home/lucas/.local/src/000mine/bibformat/cbase -DDEBUGGING=1 --analyze -Xanalyzer -analyzer-output=text -Xanalyzer -analyzer-werror -Xanalyzer -analyzer-opt-analyze-headers -Wno-unused-command-line-argument -fno-color-diagnostics -std=c11 -Wfatal-errors -g3 -Og -o bin/bibformat src/main.c -lm
+In file included from src/main.c:10:
+src/bib_dedup.c:67:28: error: Array access (from variable 'representatives') results in a null pointer dereference [core.NullDereference]
+   67 |         representatives[i] = i;
+      |                            ^
+src/main.c:351:5: note: Taking false branch
+  351 |     if (!bib_parse_args(argc, argv, &options)) {
+      |     ^
+src/main.c:354:17: note: Field 'show_help' is false
+  354 |     if (options.show_help) {
+      |                 ^
+src/main.c:354:5: note: Taking false branch
+  354 |     if (options.show_help) {
+      |     ^
+src/main.c:358:17: note: Field 'output_path' is equal to NULL
+  358 |     if (options.output_path != NULL
+      |                 ^
+src/main.c:359:13: note: Left side of '&&' is false
+  359 |             && bib_output_is_input(options.input_path,
+      |             ^
+src/main.c:369:17: note: Field 'in_place' is false
+  369 |     if (options.in_place) {
+      |                 ^
+src/main.c:369:5: note: Taking false branch
+  369 |     if (options.in_place) {
+      |     ^
+src/main.c:382:17: note: Field 'field_order' is null
+  382 |     if (options.field_order
+      |                 ^
+src/main.c:383:13: note: Left side of '&&' is false
+  383 |             && !bib_field_order_init(&order, options.field_order,
+      |             ^
+src/main.c:389:17: note: Field 'entry_order' is null
+  389 |     if (options.entry_order
+      |                 ^
+src/main.c:390:13: note: Left side of '&&' is false
+  390 |             && !bib_field_order_init(&entry_order, options.entry_order,
+      |             ^
+src/main.c:398:18: note: Field 'source_len' is >= 0
+  398 |     if (document.source_len < 0) {
+      |                  ^
+src/main.c:398:5: note: Taking false branch
+  398 |     if (document.source_len < 0) {
+      |     ^
+src/main.c:405:5: note: Taking false branch
+  405 |     if (!bib_validate_input_bytes(&document, &diagnostic)) {
+      |     ^
+src/main.c:421:5: note: Taking false branch
+  421 |     if (!bib_scan_document(&document, &scan)) {
+      |     ^
+src/main.c:427:5: note: Taking false branch
+  427 |     if (!bib_validate_input_structure(&document, &scan, &diagnostic)) {
+      |     ^
+src/main.c:433:5: note: Taking false branch
+  433 |     if (!bib_parse_document(&document, &scan, &ast)) {
+      |     ^
+src/main.c:439:17: note: Field 'extract_dois' is false
+  439 |     if (options.extract_dois) {
+      |                 ^
+src/main.c:439:5: note: Taking false branch
+  439 |     if (options.extract_dois) {
+      |     ^
+src/main.c:448:42: note: Field 'sections' is non-null
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |                                          ^
+src/main.c:448:27: note: '?' condition is true
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |                           ^
+/home/lucas/.local/src/000mine/bibformat/cbase/cbase.h:1008:31: note: expanded from macro 'ARRAY_LEN'
+ 1008 | #define ARRAY_LEN(ARRAY)     ((ARRAY) ? ARRAY_HEADER(ARRAY)->count : 0)
+      |                               ^
+src/main.c:448:5: note: Loop condition is true.  Entering loop body
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |     ^
+src/main.c:449:30: note: Field 'kind' is not equal to BIB_SECTION_ENTRY
+  449 |         if (scan.sections[i].kind == BIB_SECTION_ENTRY) {
+      |                              ^
+src/main.c:449:9: note: Taking false branch
+  449 |         if (scan.sections[i].kind == BIB_SECTION_ENTRY) {
+      |         ^
+src/main.c:448:42: note: Field 'sections' is non-null
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |                                          ^
+src/main.c:448:27: note: '?' condition is true
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |                           ^
+/home/lucas/.local/src/000mine/bibformat/cbase/cbase.h:1008:31: note: expanded from macro 'ARRAY_LEN'
+ 1008 | #define ARRAY_LEN(ARRAY)     ((ARRAY) ? ARRAY_HEADER(ARRAY)->count : 0)
+      |                               ^
+src/main.c:448:5: note: Loop condition is true.  Entering loop body
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |     ^
+src/main.c:449:30: note: Field 'kind' is not equal to BIB_SECTION_ENTRY
+  449 |         if (scan.sections[i].kind == BIB_SECTION_ENTRY) {
+      |                              ^
+src/main.c:449:9: note: Taking false branch
+  449 |         if (scan.sections[i].kind == BIB_SECTION_ENTRY) {
+      |         ^
+src/main.c:448:42: note: Field 'sections' is non-null
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |                                          ^
+src/main.c:448:27: note: '?' condition is true
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |                           ^
+/home/lucas/.local/src/000mine/bibformat/cbase/cbase.h:1008:31: note: expanded from macro 'ARRAY_LEN'
+ 1008 | #define ARRAY_LEN(ARRAY)     ((ARRAY) ? ARRAY_HEADER(ARRAY)->count : 0)
+      |                               ^
+src/main.c:448:5: note: Loop condition is false. Execution continues on line 453
+  448 |     for (int32 i = 0; i < ARRAY_LEN(scan.sections); i += 1) {
+      |     ^
+src/main.c:455:10: note: Calling 'bib_format_document_dedup'
+  455 |     if (!bib_format_document_dedup(&document, &scan, &ast, &order,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  456 |                                    &entry_order, &formatted, &diagnostic,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  457 |                                    &dedup_diagnostic)) {
+      |                                    ~~~~~~~~~~~~~~~~~~
+src/bib_dedup.c:326:10: note: Calling 'bib_dedup_document'
+  326 |     if (!bib_dedup_document(document, scan, ast, &merged, dedup_diagnostic,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  327 |                             &changed)) {
+      |                             ~~~~~~~~~
+src/bib_dedup.c:269:5: note: 'representatives' initialized to a null pointer value
+  269 |     int32 *representatives = NULL;
+      |     ^~~~~~~~~~~~~~~~~~~~~~
+src/bib_dedup.c:275:42: note: Field 'entries' is non-null
+  275 |     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+      |                                          ^
+src/bib_dedup.c:275:27: note: '?' condition is true
+  275 |     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+      |                           ^
+/home/lucas/.local/src/000mine/bibformat/cbase/cbase.h:1008:31: note: expanded from macro 'ARRAY_LEN'
+ 1008 | #define ARRAY_LEN(ARRAY)     ((ARRAY) ? ARRAY_HEADER(ARRAY)->count : 0)
+      |                               ^
+src/bib_dedup.c:275:5: note: Loop condition is false. Execution continues on line 278
+  275 |     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+      |     ^
+src/bib_dedup.c:278:59: note: Passing null pointer value via 4th parameter 'representatives'
+  278 |     success = bib_dedup_find_entries(document, scan, ast, representatives,
+      |                                                           ^~~~~~~~~~~~~~~
+src/bib_dedup.c:278:15: note: Calling 'bib_dedup_find_entries'
+  278 |     success = bib_dedup_find_entries(document, scan, ast, representatives,
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  279 |                                      diagnostic, changed);
+      |                                      ~~~~~~~~~~~~~~~~~~~~
+src/bib_dedup.c:63:42: note: Field 'entries' is non-null
+   63 |     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+      |                                          ^
+src/bib_dedup.c:63:27: note: '?' condition is true
+   63 |     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+      |                           ^
+/home/lucas/.local/src/000mine/bibformat/cbase/cbase.h:1008:31: note: expanded from macro 'ARRAY_LEN'
+ 1008 | #define ARRAY_LEN(ARRAY)     ((ARRAY) ? ARRAY_HEADER(ARRAY)->count : 0)
+      |                               ^
+src/bib_dedup.c:63:5: note: Loop condition is true.  Entering loop body
+   63 |     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
+      |     ^
+src/bib_dedup.c:67:28: note: Array access (from variable 'representatives') results in a null pointer dereference
+   67 |         representatives[i] = i;
+      |         ~~~~~~~~~~~~~~~    ^
+1 error generated.
