@@ -266,15 +266,16 @@ static bool
 bib_dedup_document(BibDocument *document, BibScan *scan, BibAst *ast,
                    String *merged, BibDedupDiagnostic *diagnostic,
                    bool *changed) {
-    int32 *representatives = NULL;
+    int32 *representatives;
     bool success;
 
     *changed = false;
     diagnostic->message = NULL;
     diagnostic->field = (BibSpan){0};
-    for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
-        ARRAY_PUSH(representatives, i);
+    if (ARRAY_LEN(ast->entries) == 0) {
+        return true;
     }
+    ARRAY_INIT_COUNT(representatives, ARRAY_LEN(ast->entries));
     success = bib_dedup_find_entries(document, scan, ast, representatives,
                                      diagnostic, changed);
     if (!success || !*changed) {
