@@ -458,7 +458,8 @@ main(int argc, char **argv) {
         if (dedup_diagnostic.message) {
             String message = {0};
 
-            str_append(&message, dedup_diagnostic.message,
+            str_append(&message,
+                       dedup_diagnostic.message,
                        strlen32(dedup_diagnostic.message));
             if (dedup_diagnostic.field.end > dedup_diagnostic.field.start) {
                 STR_APPEND(&message, ": ");

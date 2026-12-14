@@ -222,8 +222,8 @@ done_format:
 
 static bool
 bib_check_format_failure(BibDocument *document, BibScan *scan,
-                         BibAst *ast, char *message, char *sort_spec,
-                         int32 sort_spec_len) {
+                         BibAst *ast, char *message,
+                         char *sort_spec, int32 sort_spec_len) {
     BibFormatError diagnostic = {0};
     String output = {0};
     BibFieldOrder order = {0};
