@@ -104,11 +104,11 @@ bool bib_validate_input_bytes(BibDocument *, BibFormatError *);
 // Requires successful byte validation and scanning of the same document.
 bool bib_validate_input_structure(BibDocument *, BibScan *, BibFormatError *);
 // Section ranges use original byte offsets and exclude an initial UTF-8 BOM.
-bool bib_scan_document(BibDocument *document, BibScan *scan);
-void bib_scan_free(BibScan *scan);
-bool bib_parse_document(BibDocument *document, BibScan *scan, BibAst *ast);
-void bib_ast_free(BibAst *ast);
-bool bib_format_document(BibDocument *document, BibScan *scan, BibAst *ast,
-                         String *output, BibFormatError *diagnostic);
+bool bib_scan_document(BibDocument *, BibScan *);
+void bib_scan_free(BibScan *);
+bool bib_parse_document(BibDocument *, BibScan *, BibAst *);
+void bib_ast_free(BibAst *);
+bool bib_format_document(BibDocument *, BibScan *, BibAst *,
+                         String *, BibFormatError *);
 
 #endif /* BIBFORMAT_H */
