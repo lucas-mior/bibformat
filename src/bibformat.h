@@ -102,8 +102,7 @@ typedef struct BibDocument {
 
 bool bib_validate_input_bytes(BibDocument *, BibFormatError *);
 // Requires successful byte validation and scanning of the same document.
-bool bib_validate_input_structure(BibDocument *document, BibScan *scan,
-                                  BibFormatError *diagnostic);
+bool bib_validate_input_structure(BibDocument *, BibScan *, BibFormatError *);
 // Section ranges use original byte offsets and exclude an initial UTF-8 BOM.
 bool bib_scan_document(BibDocument *document, BibScan *scan);
 void bib_scan_free(BibScan *scan);
