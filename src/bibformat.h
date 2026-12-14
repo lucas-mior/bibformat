@@ -100,8 +100,7 @@ typedef struct BibDocument {
     int32 source_len;
 } BibDocument;
 
-bool bib_validate_input_bytes(BibDocument *document,
-                              BibFormatError *diagnostic);
+bool bib_validate_input_bytes(BibDocument *, BibFormatError *);
 // Requires successful byte validation and scanning of the same document.
 bool bib_validate_input_structure(BibDocument *document, BibScan *scan,
                                   BibFormatError *diagnostic);
