@@ -356,8 +356,7 @@ main(int argc, char **argv) {
         exit(EXIT_SUCCESS);
     }
     if (options.output_path != NULL
-            && bib_output_is_input(options.input_path,
-                                   options.input_path_len,
+            && bib_output_is_input(options.input_path, options.input_path_len,
                                    options.output_path,
                                    options.output_path_len)) {
         error2("%s: Input and output must be different files.\n",
@@ -380,14 +379,16 @@ main(int argc, char **argv) {
 #endif
 
     if (options.field_order
-            && !bib_field_order_init(&order, options.field_order,
+            && !bib_field_order_init(&order,
+                                     options.field_order,
                                      options.field_order_len)) {
         error("Invalid field priority list. Use comma-separated names.\n");
         goto cleanup;
     }
 
     if (options.entry_order
-            && !bib_field_order_init(&entry_order, options.entry_order,
+            && !bib_field_order_init(&entry_order,
+                                     options.entry_order,
                                      options.entry_order_len)) {
         error("Invalid entry sort list. Use comma-separated names.\n");
         goto cleanup;
@@ -498,13 +499,12 @@ main(int argc, char **argv) {
             success = true;
         } else {
             success = bib_atomic_write(options.input_path,
-                                       options.input_path_len, &formatted,
-                                       &document, true);
+                                       options.input_path_len,
+                                       &formatted, &document, true);
         }
     } else if (options.output_path != NULL) {
-        success = bib_atomic_write(options.output_path,
-                                   options.output_path_len, &formatted,
-                                   &document, false);
+        success = bib_atomic_write(options.output_path, options.output_path_len,
+                                   &formatted, &document, false);
     } else {
         success = bib_write_stdout(&formatted);
     }
