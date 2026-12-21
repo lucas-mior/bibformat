@@ -6,3 +6,4 @@ bin/
 tags
 *.bin
 compile_commands.json
+cbase/cdepends
