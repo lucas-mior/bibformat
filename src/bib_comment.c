@@ -93,6 +93,7 @@ bib_comment_write(String *output, BibDocument *document, BibSpan span,
         return bib_wrap_fail(diagnostic, span.start,
                              "Comment prefix exceeds 80 columns");
     }
+
     if (only_indent) {
         continuation_indent = column;
     }
@@ -100,6 +101,7 @@ bib_comment_write(String *output, BibDocument *document, BibSpan span,
         return bib_wrap_fail(diagnostic, span.start,
                              "Comment indentation exceeds 80 columns");
     }
+
     str_append_byte(output, '%');
     column += 1;
     while (pos < end) {

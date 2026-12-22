@@ -35,6 +35,7 @@ bib_dedup_values_equal(BibDocument *document, BibValue *left, BibValue *right) {
     if (ARRAY_LEN(left->parts) != ARRAY_LEN(right->parts)) {
         return false;
     }
+
     for (int32 i = 0; i < ARRAY_LEN(left->parts); i += 1) {
         BibValuePart *a = &left->parts[i];
         BibValuePart *b = &right->parts[i];
@@ -244,6 +245,7 @@ bib_dedup_write_entry(String *output, BibDocument *document,
         str_free(&additions);
         return;
     }
+
     str_append(output, document->source + section->range.start,
                entry->key.end - section->range.start);
     STR_APPEND(output, ",\n");
@@ -275,6 +277,7 @@ bib_dedup_document(BibDocument *document, BibScan *scan, BibAst *ast,
     if (ARRAY_LEN(ast->entries) == 0) {
         return true;
     }
+
     ARRAY_INIT_COUNT(representatives, ARRAY_LEN(ast->entries));
     success = bib_dedup_find_entries(document, scan, ast, representatives,
                                      diagnostic, changed);
@@ -282,6 +285,7 @@ bib_dedup_document(BibDocument *document, BibScan *scan, BibAst *ast,
         ARRAY_FREE(representatives);
         return success;
     }
+
     if (utf8_has_bom(document->source, document->source_len)) {
         str_append(merged, document->source, BIB_UTF8_BOM_LEN);
     }
@@ -340,6 +344,7 @@ bib_format_document_dedup(BibDocument *document, BibScan *scan,
         str_free(&merged);
         return false;
     }
+
     merged_document.source = merged.data;
     merged_document.source_len = (int32)merged.len;
     success = bib_scan_document(&merged_document, &merged_scan)

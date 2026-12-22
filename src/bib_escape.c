@@ -30,6 +30,7 @@ bib_escape_command_end(char *source, int32 start, int32 end,
     if (start >= end || source[start] != '\\') {
         return -1;
     }
+
     after = BEGINS_WITH(source + start + 1, end - start - 1, name, name_len);
     if (after == NULL || (after < source + end && is_alpha(*after))) {
         return -1;
