@@ -252,6 +252,7 @@ bib_parse_document(BibDocument *document, BibScan *scan, BibAst *ast) {
             || ARRAY_LEN(ast->entries) != 0) {
         return false;
     }
+
     ast->message = NULL;
     ast->error_offset = -1;
     ast->error_key = (BibSpan){0};
@@ -284,6 +285,7 @@ bib_parse_document(BibDocument *document, BibScan *scan, BibAst *ast) {
             }
             return false;
         }
+
     }
     return true;
 }
@@ -293,6 +295,7 @@ bib_ast_free(BibAst *ast) {
     if (ast == NULL) {
         return;
     }
+
     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
         BibEntry *entry = &ast->entries[i];
 

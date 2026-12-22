@@ -50,10 +50,12 @@ bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
     if (index + 1 >= argc) {
         return false;
     }
+
     next = argv[index + 1];
     if (next[0] == '-') {
         return false;
     }
+
 
     if (has_input) {
         return true;
@@ -61,6 +63,7 @@ bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
     if (ends_with(next, strlen32(next), SL(".bib"))) {
         return false;
     }
+
     for (int32 i = index + 2; i < argc; i += 1) {
         char *arg = argv[i];
         int32 length = strlen32(arg);
@@ -119,6 +122,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                 error("Option %s requires one output filename.\n", arg);
                 return false;
             }
+
             i += 1;
             options->output_path = argv[i];
             options->output_path_len = strlen32(options->output_path);
@@ -135,6 +139,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                 error("Option %s may only be specified once.\n", arg);
                 return false;
             }
+
             options->field_order = bib_default_field_order;
             options->field_order_len = SIZEOF(bib_default_field_order) - 1;
             if (bib_has_order_argument(argc, argv, i,
@@ -152,6 +157,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                 error("Option %s may only be specified once.\n", arg);
                 return false;
             }
+
             options->entry_order = "key";
             options->entry_order_len = 3;
             if (bib_has_order_argument(argc, argv, i,
@@ -167,6 +173,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             error("Unknown option: %s\n", arg);
             return false;
         }
+
         if (options->input_path != NULL) {
             error("Expected one input file, got another: %s\n", arg);
             return false;
@@ -180,12 +187,14 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
         return false;
     }
 
+
     if (options->extract_dois && (options->check_only || options->in_place
                                  || options->output_path || options->field_order
                                  || options->entry_order)) {
         error("Command extract-dois cannot use formatting options.\n");
         return false;
     }
+
     if (options->check_only && (options->in_place
                                 || options->output_path != NULL)) {
         error("Option --check cannot be combined with -i or --output.\n");

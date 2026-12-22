@@ -20,6 +20,7 @@ bib_add_section(BibScan *scan, enum BibSectionKind kind,
     if (start == end) {
         return;
     }
+
     section.range = (BibSpan){start, end};
 
     section.kind = kind;
@@ -39,6 +40,7 @@ bib_scan_header(BibDocument *document, int32 start,
     if (pos >= len || !is_alpha(source[pos])) {
         return false;
     }
+
     section->type.start = pos;
     while (pos < len) {
         char ch = source[pos];
@@ -56,6 +58,7 @@ bib_scan_header(BibDocument *document, int32 start,
     if (pos >= len || (source[pos] != '{' && source[pos] != '(')) {
         return false;
     }
+
     section->range.start = start;
     section->opener = source[pos];
     section->body.start = pos + 1;
@@ -178,10 +181,11 @@ bib_scan_entry(BibDocument *document, BibScan *scan,
         scan->message = "Unterminated quoted BibTeX value";
         scan->error_offset = quote_depth > 0 ? quote_brace_start : quote_start;
     } else {
-        scan->message = ARRAY_LEN(braces)
-                        > (section->opener == '{' ? 1 : 0)
-                        ? "Unterminated braced BibTeX value"
-                        : "Unterminated BibTeX entry";
+        if (ARRAY_LEN(braces) > (section->opener == '{' ? 1 : 0)) {
+            scan->message = "Unterminated braced BibTeX value";
+        } else {
+            scan->message = "Unterminated BibTeX entry";
+        }
         scan->error_offset = ARRAY_LEN(braces) > 0
                              ? braces[ARRAY_LEN(braces) - 1]
                              : body_start - 1;
@@ -251,6 +255,7 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
     if (ARRAY_LEN(scan->sections) != 0) {
         return false;
     }
+
     scan->message = NULL;
     scan->error_offset = -1;
     scan->error_key = (BibSpan){0};
@@ -318,6 +323,7 @@ bib_scan_free(BibScan *scan) {
     if (scan == NULL) {
         return;
     }
+
     ARRAY_FREE(scan->sections);
     scan->message = NULL;
     scan->error_offset = -1;

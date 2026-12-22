@@ -38,6 +38,7 @@ bib_validate_input_bytes(BibDocument *document, BibFormatError *diagnostic) {
         diagnostic->message = "Invalid UTF-8 sequence";
         return false;
     }
+
     for (int32 i = 0; i < len;) {
         uint32 rune;
         int32 step = utf8_decode_raw(source + i, &rune, len - i);
@@ -53,6 +54,7 @@ bib_validate_input_bytes(BibDocument *document, BibFormatError *diagnostic) {
             diagnostic->offset = i;
             return false;
         }
+
         i += step;
     }
 
@@ -123,6 +125,7 @@ bib_validate_output(String *output, BibFieldOrder *field_order,
         error("Formatted bibliography exceeds the supported file size.\n");
         return false;
     }
+
     document.source = output->data;
     document.source_len = (int32)output->len;
     if (!bib_validate_input_bytes(&document, &diagnostic)) {

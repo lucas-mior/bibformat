@@ -176,6 +176,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         *column += part_width;
         return true;
     }
+
     for (int32 i = content.start; i < content.end; i += 1) {
         if (bib_wrap_space(source[i]) && source[i] != ' ') {
             plain = false;
@@ -282,6 +283,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         ARRAY_FREE(words);
         return true;
     }
+
     brace_count = layers + 1;
     if (!force_multiline && ARRAY_LEN(words) > 0) {
         int32 first_width = 0;
@@ -305,6 +307,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
         return bib_wrap_fail(diagnostic, part->range.start,
                              "BibTeX field prefix exceeds 80 columns");
     }
+
     for (int32 j = 0; j < brace_count; j += 1) {
         str_append_byte(output, '{');
     }

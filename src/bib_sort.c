@@ -51,6 +51,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec, int32 spec_len) {
     if (spec_len <= 0) {
         return false;
     }
+
     while (pos < spec_len) {
         BibFieldPriority item = {0};
 
@@ -71,6 +72,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec, int32 spec_len) {
         if (item.length == 0) {
             return false;
         }
+
         while (pos < spec_len && is_space(spec[pos])) {
             pos += 1;
         }
@@ -78,6 +80,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec, int32 spec_len) {
         if (pos < spec_len && spec[pos] != ',') {
             return false;
         }
+
         for (int32 i = 0; i < ARRAY_LEN(order->priorities); i += 1) {
             BibFieldPriority *other = &order->priorities[i];
 
@@ -246,6 +249,7 @@ bib_entry_sort_value(BibDocument *document, BibEntry *entry,
     if (striqual2(priority->name, priority->length, SL("key"))) {
         return entry->key;
     }
+
     for (int32 i = 0; i < ARRAY_LEN(entry->fields); i += 1) {
         BibField *field = &entry->fields[i];
         int32 length = field->name.end - field->name.start;
@@ -318,6 +322,7 @@ bib_sort_compare_spans(BibDocument *document, BibSpan left, BibSpan right) {
         }
         return -1;
     }
+
     while (true) {
         int32 l = bib_sort_next_character(document, left, &l_pos);
         int32 r = bib_sort_next_character(document, right, &r_pos);
@@ -397,6 +402,7 @@ bib_sort_entry_run(BibDocument *document, BibAst *ast,
     if (count < 2 || ARRAY_LEN(order->priorities) == 0) {
         return true;
     }
+
     for (int32 i = 0; i < count; i += 1) {
         for (int32 j = 0; j < count; j += 1) {
             BibEntry *child = &ast->entries[items[j].entry_index];
@@ -437,6 +443,8 @@ bib_sort_entry_run(BibDocument *document, BibAst *ast,
             }
             return false;
         }
+
+
         items[best].placed = true;
         slots[items[pos].section_index] = items[best].entry_index;
         for (int32 i = 0; i < count; i += 1) {

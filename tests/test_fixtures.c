@@ -276,11 +276,13 @@ bib_test_fixture(char *name) {
         error2("Fixture path too long: %s\n", name);
         return false;
     }
+
     if (SNPRINTF(expected_path, "tests/fixtures/%s.expected", name)
             >= SIZEOF(expected_path)) {
         error2("Expected path too long: %s\n", name);
         return false;
     }
+
     document.source_len = read_entire_file(input_path, &document.source);
     expected_len = read_entire_file(expected_path, &expected);
     if (document.source_len < 0 || expected_len < 0) {
@@ -465,6 +467,7 @@ main(void) {
         error2("Cannot list tests/fixtures\n");
         return EXIT_FAILURE;
     }
+
     for (int32 i = 0; i < count; i += 1) {
         char *name = entries[i].name;
 
