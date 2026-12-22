@@ -205,6 +205,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
         error("Options -i and --output cannot be used together.\n");
         return false;
     }
+
     return true;
 }
 
