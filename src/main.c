@@ -127,7 +127,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             i += 1;
             options->output_path = argv[i];
             options->output_path_len = strlen32(options->output_path);
-            if (options->output_path_len == 0) {
+            if (options->output_path_len <= 0) {
                 error("Output filename must not be empty.\n");
                 return false;
             }
