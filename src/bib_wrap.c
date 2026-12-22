@@ -324,6 +324,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             return bib_wrap_fail(diagnostic, offset,
                                  "Cannot wrap a multiline protected TeX group");
         }
+
         if (words[i].paragraph_before && i > 0) {
             STR_APPEND(output, "\n\n");
             for (int32 j = 0; j < indent; j += 1) {

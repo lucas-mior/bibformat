@@ -16,6 +16,7 @@ bib_file_is_unchanged(char *path, BibDocument *original) {
     if (size < 0) {
         return false;
     }
+
     if (unchanged && size > 0) {
         unchanged = memcmp64(current, original->source, size) == 0;
     }
@@ -52,6 +53,7 @@ bib_atomic_write(char *path, int32 path_len, String *output,
     if (in_place && (!exists || !bib_file_is_unchanged(path, original))) {
         return false;
     }
+
     STR_APPEND(&temp_path, path, path_len);
     STR_APPEND(&temp_path, BIB_TEMP_SUFFIX);
     temp = temp_path.data;

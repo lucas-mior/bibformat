@@ -288,6 +288,7 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
                 if (!bib_scan_entry(document, scan, &section, body_start)) {
                     return false;
                 }
+
                 bib_add_section(scan, BIB_SECTION_TEXT, text_start, pos);
                 ARRAY_PUSH(scan->sections, section);
                 pos = section.range.end;

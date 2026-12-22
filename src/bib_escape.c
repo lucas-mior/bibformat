@@ -45,6 +45,7 @@ bib_escape_group_end(char *source, int32 start, int32 end,
     if (start >= end || source[start] != open) {
         return -1;
     }
+
     for (int32 i = start; i < end; i += 1) {
         if (source[i] == '\\' && i + 1 < end) {
             i += 1;
@@ -75,6 +76,7 @@ bib_escape_command_arg(char *source, int32 pos, int32 end, bool optional) {
         if (after < 0) {
             return -1;
         }
+
         pos = after;
         while (pos < end && is_blank(source[pos])) {
             pos += 1;
@@ -101,6 +103,7 @@ bib_escape_verbatim_end(char *source, int32 pos, int32 end, bool optional) {
     if (pos >= end || source[pos] == '\n' || source[pos] == '\r') {
         return -1;
     }
+
     delimiter = source[pos];
     for (int32 i = pos + 1; i < end; i += 1) {
         if (source[i] == '\n' || source[i] == '\r') {
@@ -123,26 +126,31 @@ bib_escape_protected_end(char *source, int32 start, int32 end) {
         after = bib_escape_command_arg(source, pos, end, false);
         return after < 0 ? end : after;
     }
+
     pos = bib_escape_command_end(source, start, end, SL("path"));
     if (pos >= 0) {
         after = bib_escape_command_arg(source, pos, end, false);
         return after < 0 ? end : after;
     }
+
     pos = bib_escape_command_end(source, start, end, SL("nolinkurl"));
     if (pos >= 0) {
         after = bib_escape_command_arg(source, pos, end, false);
         return after < 0 ? end : after;
     }
+
     pos = bib_escape_command_end(source, start, end, SL("href"));
     if (pos >= 0) {
         after = bib_escape_command_arg(source, pos, end, true);
         return after < 0 ? end : after;
     }
+
     pos = bib_escape_command_end(source, start, end, SL("verb"));
     if (pos >= 0) {
         after = bib_escape_verbatim_end(source, pos, end, false);
         return after < 0 ? end : after;
     }
+
     pos = bib_escape_command_end(source, start, end, SL("lstinline"));
     if (pos >= 0) {
         after = bib_escape_verbatim_end(source, pos, end, true);

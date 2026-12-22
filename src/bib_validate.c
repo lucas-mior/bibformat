@@ -80,6 +80,7 @@ bib_validate_input_structure(BibDocument *document, BibScan *scan,
                 || section->kind == BIB_SECTION_AT_COMMENT) {
             return true;
         }
+
         if (section->kind != BIB_SECTION_TEXT || first_text >= 0) {
             continue;
         }

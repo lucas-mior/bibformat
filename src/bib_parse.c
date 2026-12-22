@@ -94,6 +94,7 @@ bib_parse_atom(BibParser *parser, BibValuePart *part) {
     if (!bib_is_identifier(ch)) {
         return bib_parse_fail(parser, "Expected BibTeX value");
     }
+
     part->range.start = parser->pos;
     part->kind = BIB_VALUE_BARE;
     while (parser->pos < parser->end
@@ -117,6 +118,7 @@ bib_parse_value(BibParser *parser, BibValue *value) {
                                             : bib_parse_fail(parser,
                                                              "Expected value");
     }
+
     ARRAY_PUSH(value->parts, part);
 
     while (true) {
@@ -153,14 +155,17 @@ bib_parse_field(BibParser *parser, BibField *field) {
     if (field->name.end == field->name.start) {
         return bib_parse_fail(parser, "Expected field name");
     }
+
     bib_parse_skip_space(parser);
     if (parser->pos >= parser->end || source[parser->pos] != '=') {
         return bib_parse_fail(parser, "Expected '=' after field name");
     }
+
     parser->pos += 1;
     if (!bib_parse_value(parser, &field->value)) {
         return false;
     }
+
     field->range.end = field->value.range.end;
     return true;
 }
@@ -185,6 +190,7 @@ bib_parse_regular(BibParser *parser, BibEntry *entry) {
     if (entry->key.start == entry->key.end) {
         return bib_parse_fail(parser, "Expected citation key");
     }
+
     bib_parse_skip_space(parser);
     if (parser->pos == parser->end) {
         return true;
@@ -192,6 +198,7 @@ bib_parse_regular(BibParser *parser, BibEntry *entry) {
     if (source[parser->pos] != ',') {
         return bib_parse_fail(parser, "Expected ',' after citation key");
     }
+
     parser->pos += 1;
 
     while (true) {
@@ -205,6 +212,7 @@ bib_parse_regular(BibParser *parser, BibEntry *entry) {
             ARRAY_FREE(field.value.parts);
             return false;
         }
+
         ARRAY_PUSH(entry->fields, field);
         bib_parse_skip_space(parser);
         if (parser->pos == parser->end) {

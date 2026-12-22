@@ -444,7 +444,6 @@ bib_sort_entry_run(BibDocument *document, BibAst *ast,
             return false;
         }
 
-
         items[best].placed = true;
         slots[items[pos].section_index] = items[best].entry_index;
         for (int32 i = 0; i < count; i += 1) {

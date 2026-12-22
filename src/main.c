@@ -56,7 +56,6 @@ bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
         return false;
     }
 
-
     if (has_input) {
         return true;
     }
@@ -71,6 +70,7 @@ bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
         if (STREQUAL(arg, length, "--")) {
             return i + 1 < argc;
         }
+
         if (STREQUAL(arg, length, "-o")
                 || STREQUAL(arg, length, "--output")) {
             i += 1;
@@ -107,6 +107,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             options->show_help = true;
             return true;
         }
+
         if (!options_ended && STREQUAL(arg, arg_len, "--check")) {
             options->check_only = true;
             continue;
@@ -178,6 +179,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             error("Expected one input file, got another: %s\n", arg);
             return false;
         }
+
         options->input_path = arg;
         options->input_path_len = arg_len;
     }
@@ -186,7 +188,6 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
         error("Missing input .bib filename.\n");
         return false;
     }
-
 
     if (options->extract_dois && (options->check_only || options->in_place
                                  || options->output_path || options->field_order

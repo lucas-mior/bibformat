@@ -27,6 +27,7 @@ bib_check_scanned_bytes(BibDocument *document, BibScan *scan,
             free2(actual, document->source_len + 1);
             return false;
         }
+
         if (section->kind >= BIB_SECTION_ENTRY) {
             if (document->source[start] != '@'
                     || section->type.start <= start
@@ -72,6 +73,7 @@ bib_check_ast(BibDocument *document, BibScan *scan, BibAst *ast) {
     if (ARRAY_LEN(ast->entries) != expected_entries) {
         return false;
     }
+
     for (int32 i = 0; i < ARRAY_LEN(ast->entries); i += 1) {
         BibEntry *entry = &ast->entries[i];
         BibSection *section;
@@ -80,6 +82,7 @@ bib_check_ast(BibDocument *document, BibScan *scan, BibAst *ast) {
                 || entry->section_index >= ARRAY_LEN(scan->sections)) {
             return false;
         }
+
         section = &scan->sections[entry->section_index];
         if (section->body.start > section->body.end) {
             return false;

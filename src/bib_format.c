@@ -130,6 +130,7 @@ bib_write_field(String *output, BibDocument *document, BibField *field,
         str_append_byte(output, ',');
         return true;
     }
+
     STR_APPEND(output, "  ");
     bib_write_lower_span(output, document, field->name);
     str_append_byte(output, ' ');
@@ -188,6 +189,7 @@ bib_write_regular(String *output, BibDocument *document,
         bib_write_span(output, document, section->range);
         return true;
     }
+
     str_append_byte(output, '@');
     bib_write_lower_span(output, document, section->type);
     str_append_byte(output, '{');
@@ -196,6 +198,7 @@ bib_write_regular(String *output, BibDocument *document,
         str_append_byte(output, '}');
         return true;
     }
+
     bib_sorted_entry_init(document, section, entry, order, &sorted);
     STR_APPEND(output, ",\n");
     for (int32 i = 0; i < ARRAY_LEN(sorted.fields); i += 1) {
@@ -300,6 +303,7 @@ bib_write_special(String *output, BibDocument *document,
         bib_write_span(output, document, section->range);
         return true;
     }
+
     str_append_byte(output, '@');
     bib_write_lower_span(output, document, section->type);
     str_append_byte(output, '{');
@@ -332,6 +336,7 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
             || order == NULL || entry_order == NULL) {
         return false;
     }
+
     if (diagnostic) {
         diagnostic->message = NULL;
         diagnostic->offset = -1;
@@ -350,6 +355,7 @@ bib_format_document_ordered(BibDocument *document, BibScan *scan, BibAst *ast,
         ARRAY_FREE(slots);
         return false;
     }
+
     for (int32 i = 0; i < ARRAY_LEN(scan->sections); i += 1) {
         BibSection *section = &scan->sections[i];
         BibEntry *entry;
