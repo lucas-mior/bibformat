@@ -55,6 +55,7 @@ bib_validate_input_bytes(BibDocument *document, BibFormatError *diagnostic) {
         }
         i += step;
     }
+
     diagnostic->offset = -1;
     return true;
 }
@@ -80,6 +81,7 @@ bib_validate_input_structure(BibDocument *document, BibScan *scan,
         if (section->kind != BIB_SECTION_TEXT || first_text >= 0) {
             continue;
         }
+
         // Outside explicit comments, only whitespace is allowed unless
         // the document contains a recognizable BibTeX construct.
         for (int32 j = section->range.start; j < section->range.end; j += 1) {
@@ -135,6 +137,7 @@ bib_validate_output(String *output, BibFieldOrder *field_order,
         }
         goto cleanup;
     }
+
     if (!bib_scan_document(&document, &scan)) {
         error2("Internal output scanner failure at byte %d: %s\n",
                scan.error_offset, scan.message);

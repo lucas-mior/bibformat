@@ -21,6 +21,7 @@ bib_add_section(BibScan *scan, enum BibSectionKind kind,
         return;
     }
     section.range = (BibSpan){start, end};
+
     section.kind = kind;
     ARRAY_PUSH(scan->sections, section);
     return;
@@ -46,6 +47,7 @@ bib_scan_header(BibDocument *document, int32 start,
         }
         pos += 1;
     }
+
     section->type.end = pos;
     while (pos < len && (source[pos] == ' ' || source[pos] == '\t'
                          || source[pos] == '\r' || source[pos] == '\n')) {
@@ -69,6 +71,7 @@ bib_scan_header(BibDocument *document, int32 start,
     } else {
         section->kind = BIB_SECTION_ENTRY;
     }
+
     *body_start = pos + 1;
     return true;
 }
@@ -251,6 +254,7 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
     scan->message = NULL;
     scan->error_offset = -1;
     scan->error_key = (BibSpan){0};
+
     source = document->source;
     len = document->source_len;
     content_start = utf8_has_bom(source, len) ? BIB_UTF8_BOM_LEN : 0;
@@ -304,6 +308,7 @@ bib_scan_document(BibDocument *document, BibScan *scan) {
         }
         pos += 1;
     }
+
     bib_add_section(scan, BIB_SECTION_TEXT, text_start, len);
     return true;
 }
@@ -317,6 +322,7 @@ bib_scan_free(BibScan *scan) {
     scan->message = NULL;
     scan->error_offset = -1;
     scan->error_key = (BibSpan){0};
+
     return;
 }
 

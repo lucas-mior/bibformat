@@ -74,6 +74,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec, int32 spec_len) {
         while (pos < spec_len && is_space(spec[pos])) {
             pos += 1;
         }
+
         if (pos < spec_len && spec[pos] != ',') {
             return false;
         }
@@ -84,6 +85,7 @@ bib_field_order_init(BibFieldOrder *order, char *spec, int32 spec_len) {
                 return false;
             }
         }
+
         ARRAY_PUSH(order->priorities, item);
         if (pos < spec_len) {
             pos += 1;
@@ -272,6 +274,7 @@ bib_entry_sort_value(BibDocument *document, BibEntry *entry,
         }
         return range;
     }
+
     return range;
 }
 
@@ -307,7 +310,13 @@ bib_sort_compare_spans(BibDocument *document, BibSpan left, BibSpan right) {
     int32 r_pos = right.start;
 
     if (left.start < 0 || right.start < 0) {
-        return left.start < 0 ? (right.start < 0 ? 0 : 1) : -1;
+        if (left.start < 0) {
+            if (right.start < 0) {
+                return 0;
+            }
+            return 1;
+        }
+        return -1;
     }
     while (true) {
         int32 l = bib_sort_next_character(document, left, &l_pos);
@@ -320,6 +329,7 @@ bib_sort_compare_spans(BibDocument *document, BibSpan left, BibSpan right) {
             return 0;
         }
     }
+
 }
 
 static int32
@@ -397,6 +407,7 @@ bib_sort_entry_run(BibDocument *document, BibAst *ast,
             }
         }
     }
+
     for (int32 pos = 0; pos < count; pos += 1) {
         int32 best = -1;
 
@@ -437,6 +448,7 @@ bib_sort_entry_run(BibDocument *document, BibAst *ast,
                 items[i].blockers -= 1;
             }
         }
+
     }
     return true;
 }

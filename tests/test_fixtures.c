@@ -36,6 +36,7 @@ bib_check_scanned_bytes(BibDocument *document, BibScan *scan,
                 return false;
             }
         }
+
         memcpy64(actual + offset, document->source + start, length);
         offset = end;
     }
@@ -83,6 +84,7 @@ bib_check_ast(BibDocument *document, BibScan *scan, BibAst *ast) {
         if (section->body.start > section->body.end) {
             return false;
         }
+
         if (section->kind == BIB_SECTION_ENTRY
                 && (entry->key.start < section->body.start
                     || entry->key.end <= entry->key.start
@@ -118,6 +120,7 @@ bib_check_ast(BibDocument *document, BibScan *scan, BibAst *ast) {
             }
         }
     }
+
     return true;
 }
 
@@ -290,12 +293,14 @@ bib_test_fixture(char *name) {
         }
         return false;
     }
+
     if (SNPRINTF(expected_path, "tests/fixtures/%s.stderr.expected", name)
             >= SIZEOF(expected_path)) {
         error2("Diagnostic path too long: %s\n", name);
         success = false;
         goto done;
     }
+
     if (util_file_exists(expected_path)) {
         diagnostic_len = read_entire_file(expected_path, &diagnostic);
         diagnostic_alloc = diagnostic_len + 1;
@@ -474,6 +479,7 @@ main(void) {
             failed += 1;
         }
     }
+
     free2(entries, count*SIZEOF(*entries));
     fmt_printf("%d fixtures passed, %d failed\n", passed, failed);
     return failed == 0 && passed > 0 ? EXIT_SUCCESS : EXIT_FAILURE;

@@ -54,6 +54,7 @@ bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
     if (next[0] == '-') {
         return false;
     }
+
     if (has_input) {
         return true;
     }
@@ -72,10 +73,12 @@ bib_has_order_argument(int32 argc, char **argv, int32 index, bool has_input) {
             i += 1;
             continue;
         }
+
         if (arg[0] != '-') {
             return true;
         }
     }
+
     return false;
 }
 
@@ -105,6 +108,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
             options->check_only = true;
             continue;
         }
+
         if (!options_ended && STREQUAL(arg, arg_len, "-i")) {
             options->in_place = true;
             continue;
@@ -122,6 +126,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                 error("Output filename must not be empty.\n");
                 return false;
             }
+
             continue;
         }
         if (!options_ended && (STREQUAL(arg, arg_len, "-f")
@@ -138,6 +143,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                 options->field_order = argv[i];
                 options->field_order_len = strlen32(argv[i]);
             }
+
             continue;
         }
         if (!options_ended && (STREQUAL(arg, arg_len, "-s")
@@ -154,6 +160,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
                 options->entry_order = argv[i];
                 options->entry_order_len = strlen32(argv[i]);
             }
+
             continue;
         }
         if (!options_ended && arg[0] == '-') {
@@ -172,6 +179,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
         error("Missing input .bib filename.\n");
         return false;
     }
+
     if (options->extract_dois && (options->check_only || options->in_place
                                  || options->output_path || options->field_order
                                  || options->entry_order)) {
@@ -231,7 +239,8 @@ bib_print_source_error(BibDocument *document, int32 offset,
     int32 line = 1;
     int32 column = 1;
     int32 content_start = utf8_has_bom(document->source, document->source_len)
-                          ? BIB_UTF8_BOM_LEN : 0;
+                          ? BIB_UTF8_BOM_LEN
+                          : 0;
 
     if (offset < 0) {
         offset = 0;

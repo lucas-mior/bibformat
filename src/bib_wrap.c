@@ -182,6 +182,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             break;
         }
     }
+
     if (plain && !force_multiline) {
         int32 raw_width = utf8_width(source + content.start,
                                      content.end - content.start);
@@ -294,6 +295,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             *column = BIB_WRAP_INDENT;
         }
     }
+
     indent = BIB_WRAP_INDENT + brace_count;
     if (force_multiline) {
         indent = *column + brace_count;
@@ -327,6 +329,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
             current = indent;
             spaces = 0;
         } else if (i > 0 && current + spaces + word_width + reserve
+
                    > BIB_WRAP_WIDTH) {
             str_append_byte(output, '\n');
             for (int32 j = 0; j < indent; j += 1) {
@@ -344,6 +347,7 @@ bib_wrap_literal(String *output, BibDocument *document, BibValuePart *part,
     for (int32 j = 0; j < brace_count; j += 1) {
         str_append_byte(output, '}');
     }
+
     *column = current + brace_count;
     ARRAY_FREE(words);
     return true;
