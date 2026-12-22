@@ -184,7 +184,7 @@ bib_parse_args(int32 argc, char **argv, BibOptions *options) {
         options->input_path_len = arg_len;
     }
 
-    if (options->input_path == NULL || options->input_path_len == 0) {
+    if (options->input_path == NULL || options->input_path_len <= 0) {
         error("Missing input .bib filename.\n");
         return false;
     }
