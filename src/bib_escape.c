@@ -138,8 +138,7 @@ bib_escape_protected_end(char *source, int32 start, int32 end) {
         return after < 0 ? end : after;
     }
 
-    pos = bib_escape_command_end(source, start, end, SL("href"));
-    if (pos >= 0) {
+    if ((pos = bib_escape_command_end(source, start, end, SL("href"))) >= 0) {
         after = bib_escape_command_arg(source, pos, end, true);
         return after < 0 ? end : after;
     }
