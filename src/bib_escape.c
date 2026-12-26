@@ -224,7 +224,7 @@ main(void) {
     bib_escape_part(&escaped, &document, &part);
     ASSERT_EQ(bib_escape_source_offset(&document, &part, &escaped, 5), 4);
     ASSERT_EQ(escaped.len, SIZEOF(expected) - 1);
-    ASSERT(memcmp64(escaped.data, expected, escaped.len) == 0);
+    ASSERT_EQ(expected, escaped.len, escaped.data);
     str_free(&escaped);
     return 0;
 }
