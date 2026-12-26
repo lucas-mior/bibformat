@@ -153,6 +153,7 @@ bib_escape_protected_end(char *source, int32 start, int32 end) {
         after = bib_escape_verbatim_end(source, pos, end, true);
         return after < 0 ? end : after;
     }
+
     return -1;
 }
 
