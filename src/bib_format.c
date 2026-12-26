@@ -489,7 +489,7 @@ main(void) {
     ASSERT(bib_parse_document(&document, &scan, &ast));
     ASSERT(bib_format_document(&document, &scan, &ast, &output, &diagnostic));
     ASSERT_EQ(output.len, SIZEOF(expected) - 1);
-    ASSERT(memcmp64(output.data, expected, output.len) == 0);
+    ASSERT_EQ(memcmp64(output.data, expected, output.len), 0);
     str_free(&output);
     bib_ast_free(&ast);
     bib_scan_free(&scan);

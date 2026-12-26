@@ -456,8 +456,8 @@ main(void) {
                 output_cases[i].source, output_cases[i].len, 0,
             };
 
-            ASSERT(bib_validate_output(&output, &order, &entry_order)
-                   == output_cases[i].valid);
+            ASSERT_EQ(bib_validate_output(&output, &order, &entry_order),
+                      output_cases[i].valid);
         }
     }
     return 0;

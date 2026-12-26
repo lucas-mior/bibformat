@@ -434,7 +434,7 @@ main(void) {
     ASSERT(bib_wrap_value(&output, &document, &value, 24, 1, false, false,
                           &diagnostic));
     ASSERT_EQ(output.len, SIZEOF(expected) - 1);
-    ASSERT(memcmp64(output.data, expected, output.len) == 0);
+    ASSERT_EQ(memcmp64(output.data, expected, output.len), 0);
     ASSERT(!bib_escape_is_url(&document, (BibSpan){1, 6}));
     str_clear(&output);
     ASSERT(bib_wrap_value(&output, &document, &value, 24, 1, false, false,

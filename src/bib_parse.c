@@ -340,11 +340,11 @@ main(void) {
     ASSERT_EQ(ARRAY_LEN(ast.entries[0].fields), 3);
     ASSERT_EQ(ARRAY_LEN(ast.entries[0].fields[1].value.parts), 2);
     ASSERT_EQ(ast.entries[0].key.end - ast.entries[0].key.start, 1);
-    ASSERT(source[ast.entries[0].key.start] == 'x');
+    ASSERT_EQ(source[ast.entries[0].key.start], 'x');
     part = ast.entries[0].fields[1].value.parts;
     ASSERT_EQ(part[0].kind, BIB_VALUE_BARE);
     ASSERT_EQ(part[0].range.end - part[0].range.start, 3);
-    ASSERT(memcmp64(source + part[0].range.start, "jan", 3) == 0);
+    ASSERT_EQ(memcmp64(source + part[0].range.start, "jan", 3), 0);
     ASSERT_EQ(part[1].kind, BIB_VALUE_BRACED);
     bib_ast_free(&ast);
     bib_scan_free(&scan);
