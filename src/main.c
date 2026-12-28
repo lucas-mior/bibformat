@@ -253,12 +253,7 @@ bib_print_source_error(BibDocument *document, int32 offset,
                           ? BIB_UTF8_BOM_LEN
                           : 0;
 
-    if (offset < 0) {
-        offset = 0;
-    }
-    if (offset > document->source_len) {
-        offset = document->source_len;
-    }
+    offset = CLAMP(offset, 0, document->source_len);
     // The prefix before a byte-validation error is valid UTF-8. Scanner
     // offsets can also point inside a code point, so decode only complete
     // code points before the reported offset. Tabs occupy one column.
